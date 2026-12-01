@@ -1,0 +1,50 @@
+name: Release and request staging deployment
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate release tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]
+
+      - name: Package release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          git archive --format=tar HEAD README.md pyproject.toml src | gzip > "release/zaban-${TAG}.tar.gz"
+          cd release
+          sha256sum "zaban-${TAG}.tar.gz" > "zaban-${TAG}.tar.gz.sha256"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes release/*
+
+      - name: Request staging deployment
+        env:
+          GH_TOKEN: ${{ secrets.DEVOPS_STAGE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo 'DEVOPS_STAGE_TOKEN is required' >&2; exit 1; }
+          gh api --method POST repos/bonshad2026/devops-stage/dispatches \
+            -f event_type=release -f client_payload[project]=zaban -f "client_payload[version]=$TAG"

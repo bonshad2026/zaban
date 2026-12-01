@@ -63,3 +63,13 @@ To go back: start the previous image again. The database is shared, so any setti
 ## 6. Local development
 
 For a local run, copy `.env.example` to `.env`, fill in `SECRET_KEY` and `POSTGRES_PASSWORD`, and use `ENVIRONMENT=development`. The development SMS sender and the fake payment gateway are used when the panel is empty.
+
+## 7. Shared staging releases
+
+The `Release and request staging deployment` GitHub Actions workflow runs when a tag such as `v1.2.3` is pushed. It publishes a GitHub release containing `zaban-v1.2.3.tar.gz` and its SHA-256 checksum, then sends a `release` repository dispatch to `bonshad2026/devops-stage` for project `zaban`. The tag must use the version format accepted by that repository. The archive contains the application source and package metadata, not `.env` or database data.
+
+Set the `DEVOPS_STAGE_TOKEN` Actions secret in this repository to a token permitted to dispatch workflows to `devops-stage`. The workflow only requests deployment; a successful dispatch does not mean that deployment succeeded. Check the deploy workflow in `devops-stage` for the result. If dispatch fails after the release is published, rerun the deployment from `devops-stage` with project `zaban` and the tag version.
+
+The shared stage must first include the Zaban integration: Python 3.13 support, its app configuration, and a persistent PostgreSQL database accessible to the application. The app runs `uvicorn zaban.main:app --host 127.0.0.1 --port <app-port>`, with `/zaban` stripped by the proxy and `BASE_URL` set to the full public URL ending in `/zaban`. Set production secrets and the database URL in the stage environment, never in the release archive. The stage records the version in `deploy.lock.json` after its first successful deployment.
+
+Configure and verify the stage integration before pushing the first release tag; publishing a tag alone cannot add Python support or provision the database.
