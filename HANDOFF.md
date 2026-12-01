@@ -1,17 +1,33 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Documentation and tests (2026-12-01)
+
+- Documentation is grouped under `docs/overview/`, `accounts/`, `learning/`, `partner/`, `billing/`, `operations/` and `testing/`. Automated tests are grouped under `tests/accounts/`, `admin/`, `billing/`, `learning/`, `partner/` and `platform/`; shared fixtures and learner helpers remain at the root of `tests/`.
+- References and cross-test imports were updated. Static checks found no Python syntax errors, missing local test imports or broken relative documentation links. The first pytest run stopped during collection because of a `self_test` import; it was corrected, and the owner subsequently reported that the tests passed. The exact pass count was not provided.
+- The owner successfully ran `docker compose build app` and `docker compose up -d --force-recreate app`. After startup, local HTTP checks returned 200 for `/health`, `/login`, and `/static/js/accounts/login.js`; the login page references the grouped script. A separate local editable installation, other pages, and interactive browser behavior remain unverified.
+- The HTML site map and the tester checklist have historical content; warnings in those files point readers to the current Markdown map and advise checking the checklist against current behavior.
+
+## Source layout (2026-12-01)
+
+- The owner moved the Python packages directly to `src/backend/` and `src/frontend/`. Imports now use `backend` and `frontend`; source runs use `PYTHONPATH=src` and the app entry point is `backend.main:app`. The Dockerfile and package-data configuration use the same layout. Existing editable installations need reinstalling; the separate staging deployment configuration must also use the new entry point before deployment.
+- Frontend pages and page scripts are grouped by area under `src/frontend/static/pages/` and `src/frontend/static/js/`; shared CSS, common JavaScript, partials, images, vendor assets and the offline page remain shared. Public page URLs remain unchanged. Static syntax, import-path and referenced-asset checks passed; the owner reports tests passed and confirmed the Docker rebuild and container recreation. Basic HTTP checks passed; interactive browser checks remain unverified. Older layout notes below are historical.
+
+## Earlier backend organization (historical)
+
+- Backend routes are grouped under `src/backend/zaban/routes/` by accounts, admin, billing, integrations, learning and public. Services are grouped under `src/backend/zaban/services/` by accounts, billing, integrations, learning, partner and settings. Imports, tests and current documentation were adjusted; the external conversation and database packages retain their locations. HTTP routes and behavior were not intentionally changed.
+- Static syntax and module-path checks passed for backend and tests. The full test suite, package build, editable installation and Docker rebuild remain unverified; the owner runs those commands. Historical paths in this handoff describe earlier stages.
+
 ## Rules for every conversation
 
 - The owner wants a staged architecture cleanup across configuration, backend, frontend, database, static assets, and deployment. First present and agree on priorities; carry out changes one phase at a time. Existing behavior can change when a simpler, better design warrants it, but substantial redesigns can be deferred and behavioral decisions must be agreed with the owner.
 - Organize the code and folders so frontend, backend, APIs, database, configuration, and deployment have clear responsibilities and are easy to find. Apply these boundaries throughout future development, without adding unnecessary complexity.
 - Avoid scattered hard-coded values and duplicated rules: define shared, changeable values and behavior in an appropriate single source of truth. Check code, configuration, and documentation for contradictions as the project evolves.
 - Keep agent instructions and project documentation concise, accurate, and organized by topic so an agent can understand and verify site behavior with minimal token use. Update the relevant authoritative documents alongside changes.
-- Architecture phase 1 is documented in `docs/architecture-phase-1.md`: current map, confirmed contradictions, risks requiring verification, proposed folder boundaries, staged work and owner decisions. It is a static review, not proof of runtime or deployment state.
-- Configuration phase: retained the existing development-only demo variable names for compatibility; centralized CORS configuration and positive TTL, environment and HTTP URL validation in `config.py`, changed the unset `BASE_URL` default to local Docker port 8020, and aligned `.env.example`, deployment, ports and README guidance. Production environments must explicitly set their public `BASE_URL`; direct port 8010 runs must set it accordingly. `tests/test_config.py` was included in the owner's full run; see the recorded result below. Migration and API restructuring remain later phases.
+- Architecture phase 1 is documented in `docs/overview/architecture-phase-1.md`: current map, confirmed contradictions, risks requiring verification, proposed folder boundaries, staged work and owner decisions. It is a static review, not proof of runtime or deployment state.
+- Configuration phase: retained the existing development-only demo variable names for compatibility; centralized CORS configuration and positive TTL, environment and HTTP URL validation in `config.py`, changed the unset `BASE_URL` default to local Docker port 8020, and aligned `.env.example`, deployment, ports and README guidance. Production environments must explicitly set their public `BASE_URL`; direct port 8010 runs must set it accordingly. `tests/platform/test_config.py` was included in the owner's full run; see the recorded result below. Migration and API restructuring remain later phases.
 - The owner requested physical separation of frontend, backend and database code inside `src`, and organization by feature across frontend and backend. Keep public URLs and existing data safe, document actual paths, and verify package installation and release assets when changing layout.
-- Layout work in progress: Python package moved to `src/backend/zaban/`, frontend assets to `src/frontend/zaban_frontend/static/`; `pyproject.toml` packages both and `main.py` serves the frontend package. Database connection and models moved to `zaban.database.connection` and `zaban.database.models`; Python imports changed, HTTP URLs did not. Existing editable installations must be reinstalled after the layout change. Feature-level modularization is not yet complete. Historical paths in older documents need updating. Testing, packaging and Docker rebuild remain unverified.
-- The owner's editable installation attempt with `--no-build-isolation` failed because `.venv` has no `setuptools` package; no dependencies were downloaded. To run source tests without installation, set `PYTHONPATH` to `src/backend;src/frontend` in PowerShell. Package build and editable install still need validation when the required build dependency is locally available or the owner authorizes a download.
-- The owner ran the full test suite with the new `PYTHONPATH`: 339 passed and one failed because `tests/test_offline_assets.py` still used the old static path. The test now uses the frontend package's `STATIC_DIR` and checks that pages exist; the corrected test has not yet been rerun.
+- Earlier layout and test results below are historical; use the source-layout and test-status sections at the top for the current paths and latest reported result.
+- An earlier editable installation attempt with `--no-build-isolation` failed because `.venv` lacked `setuptools`; no dependencies were downloaded. Package build and editable install still require validation when the build dependency is locally available or the owner authorizes a download.
 - The user runs Git commands, including creating branches, staging, committing, merging, and pushing. Provide the commands for the user to run; execute a Git action yourself only when the user explicitly authorizes that particular action, and treat that authorization as valid for that one occasion only.
 - Keep this handoff current throughout the work: add new decisions, relevant issues, changes, and results whenever they matter for future conversations. Ensure handoff updates are committed and pushed to Git so they are available on other computers; give the user the necessary commands to do this.
 - Read this `HANDOFF.md` at the beginning of every conversation, along with `README.md` and the relevant project notes.
@@ -53,7 +69,7 @@ Date: 2026-12-01 (updated after the plan, token top-up and sign-up work)
 
 - The user reported a broken page layout after deployment; the screenshot indicated Bootstrap was not applied.
 - Root cause identified in code: HTML served with base path `/zaban` correctly prefixes the `href`, but `common.js` switches the stylesheet using unprefixed `data-rtl` / `data-ltr`, causing the browser to request Bootstrap from the wrong path.
-- Local uncommitted changes in `src/zaban/base.py` add those two attributes to the HTML prefixing regex. `tests/test_base_path.py` has matching checks for both a base path and no base path. The user was told the related tests passed; verify the test result independently before relying on it if needed.
+- Local uncommitted changes in `src/zaban/base.py` add those two attributes to the HTML prefixing regex. `tests/platform/test_base_path.py` has matching checks for both a base path and no base path. The user was told the related tests passed; verify the test result independently before relying on it if needed.
 - These changes are only local, on `main`, and have not been committed or deployed. Before further changes, inspect `git status` and diffs, preserve the user's work, and work through an appropriate feature branch. After explicit approval, integrate, tag a new version, and verify both release/deploy actions and the real browser behavior.
 - The fix touches backend code rather than static files; no static asset version bump is needed for this specific patch. Test the language switch for both Persian and English under `/zaban` after deployment.
 
@@ -117,16 +133,16 @@ These are the rules the user confirmed. They are implemented; do not change them
 
 ## Documentation written for the user
 
-- `docs/registration-plan-and-topup.md` and `docs/registration-plan-and-topup.html` describe the sign-up, plan, reservation, top-up, usage report and payment flow, plus the open question in rule 10.
-- `docs/site-map.md` now lists the `packages` admin tab.
+- `docs/billing/registration-plan-and-topup.md` and `docs/billing/registration-plan-and-topup.html` describe the sign-up, plan, reservation, top-up, usage report and payment flow, plus the open question in rule 10.
+- `docs/overview/site-map.md` now lists the `packages` admin tab.
 - `AGENTS.md` points to the new document.
 
 ## Tests
 
 - `pytest` passes in full: 324 tests.
-- `tests/test_plan_page.py` was rewritten for the new rules: reservation instead of 409, reservation activation at the period end, top-up spending order, expiry of plan tokens only, platform-tenant sign-up, and two adults never sharing numbers.
-- `tests/test_public_admin.py` covers the admin token-package endpoints and the booked-next-plan behaviour.
-- `tests/test_partner_phase2.py`, `tests/test_full_scope.py` and `tests/test_dev_pay_base_path.py` were adjusted for the new fields, the new booking behaviour and the versioned script address.
+- `tests/billing/test_plan_page.py` was rewritten for the new rules: reservation instead of 409, reservation activation at the period end, top-up spending order, expiry of plan tokens only, platform-tenant sign-up, and two adults never sharing numbers.
+- `tests/admin/test_public_admin.py` covers the admin token-package endpoints and the booked-next-plan behaviour.
+- `tests/partner/test_partner_phase2.py`, `tests/platform/test_full_scope.py` and `tests/billing/test_dev_pay_base_path.py` were adjusted for the new fields, the new booking behaviour and the versioned script address.
 
 ## What is still open
 

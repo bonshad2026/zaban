@@ -2,7 +2,13 @@
 
 A one-to-one AI English tutoring service (گفتاریار). Each lesson is one student and one AI tutor. The lesson runs by turns: the student speaks or types and presses Send, then the tutor answers in text (and by voice, when the browser supports speech synthesis), then the student's turn again.
 
-This project is independent and lives in its own git repository. Backend Python code is under `src/backend/zaban/`; frontend assets are under `src/frontend/zaban_frontend/static/`. Both packages are installed together.
+This project is independent and lives in its own git repository. Backend Python code is under `src/backend/`; frontend assets are under `src/frontend/static/`. Both packages are installed together.
+
+Backend routes live in `src/backend/routes/` by area (accounts, admin, billing, integrations, learning and public). Application services live in `src/backend/services/` by area (accounts, billing, integrations, learning, partner and settings). The external conversation API remains in `src/backend/conversation/`, and database code remains in `src/backend/database/`. `main.py` registers the routers; see `docs/overview/site-map.md` for the detailed map.
+
+Frontend pages and page scripts are grouped by feature in `src/frontend/static/pages/` and `src/frontend/static/js/`. Shared styles, common scripts, partials and vendor assets remain in `static/`. Source runs without an editable install need `src` on `PYTHONPATH`.
+
+Documentation is organized by topic under `docs/`; automated tests are grouped by feature under `tests/`, with shared fixtures and helpers at its root.
 
 ## Setup (first time)
 
@@ -57,18 +63,18 @@ Without a key the app runs in **offline mode**, so the whole flow can be tested 
 - An adult can also be created from the command line. Replace the placeholders with real values:
 
 ```bash
-docker compose exec app python -m zaban.cli adult --phone 09121234567 --name "<full name>"
+docker compose exec app python -m backend.cli adult --phone 09121234567 --name "<full name>"
 ```
 
 - **Customer sites (tenants)** are created the same way. The API key is shown once:
 
 ```bash
-docker compose exec app python -m zaban.cli tenant "Customer Name" --quota 1000000 --days 30
+docker compose exec app python -m backend.cli tenant "Customer Name" --quota 1000000 --days 30
 ```
 
 ## Conversation partner (گفتاریار)
 
-Lessons and free conversation use the conversation partner, described in `docs/conversation-partner.md` (built in phases 0 to 7; status in section 15.11). Free conversation is in the header menu (`/student?free=1`).
+Lessons and free conversation use the conversation partner, described in `docs/partner/conversation-partner.md` (built in phases 0 to 7; status in section 15.11). Free conversation is in the header menu (`/student?free=1`).
 
 - The partner answers in JSON. A valid answer is shown and logged; an invalid one is shown as plain text and logs nothing.
 - Speech is turned into text in the browser. The server never receives audio, and no outside pronunciation service is used.
@@ -112,7 +118,7 @@ Customer sites call the API from their own server with `X-API-Key`. Routes are u
 | GET | `/students/{id}/reports/summary` | tenant key only  |
 | GET | `/tenant/usage` | tenant key only |
 
-Website sign-in endpoints: `POST /v1/web/user/otp/request` (send a code), `POST /v1/web/user/otp/verify` (sign in, or create the adult account with `full_name`), `POST /v1/web/user/self` (learn for yourself), `POST /v1/web/user/logout-all`, `POST /v1/web/logout`, `GET /v1/web/me`. The adult's profile (name, email, age, gender, photo) is at `GET` and `PUT /v1/web/user/profile`, and the password change is `POST /v1/web/user/password`. The header menu that uses them is described in [docs/account-menu.md](docs/account-menu.md). Agents working in this repo should also read [AGENTS.md](AGENTS.md).
+Website sign-in endpoints: `POST /v1/web/user/otp/request` (send a code), `POST /v1/web/user/otp/verify` (sign in, or create the adult account with `full_name`), `POST /v1/web/user/self` (learn for yourself), `POST /v1/web/user/logout-all`, `POST /v1/web/logout`, `GET /v1/web/me`. The adult's profile (name, email, age, gender, photo) is at `GET` and `PUT /v1/web/user/profile`, and the password change is `POST /v1/web/user/password`. The header menu that uses them is described in [docs/accounts/account-menu.md](docs/accounts/account-menu.md). Agents working in this repo should also read [AGENTS.md](AGENTS.md).
 
 ## Run locally without Docker
 
@@ -120,16 +126,19 @@ Website sign-in endpoints: `POST /v1/web/user/otp/request` (send a code), `POST 
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
-uvicorn zaban.main:app --reload
+uvicorn backend.main:app --reload
 ```
 
 Local runs use SQLite (`zaban.db`); `DATABASE_URL` can specify a different SQLite file.
 
 ## Tests
 
-```bash
-pytest
+```powershell
+$env:PYTHONPATH = "src"
+.venv\Scripts\python.exe -m pytest
 ```
+
+The owner runs tests; see `HANDOFF.md` for the latest reported status.
 
 ## Production
 
@@ -166,12 +175,12 @@ The trailing slash in `proxy_pass` is what removes `/zaban`. Without it the app 
 
 ## Changing the database schema
 
-The database tables are created on startup, and selected added columns are handled by `ADDED_COLUMNS` in `src/backend/zaban/database/connection.py`. Other schema changes require a migration. Back up the database before migrating; do not delete Docker volumes to apply schema changes.
+The database tables are created on startup, and selected added columns are handled by `ADDED_COLUMNS` in `src/backend/database/connection.py`. Other schema changes require a migration. Back up the database before migrating; do not delete Docker volumes to apply schema changes.
 
 ## Current limits (MVP)
 
 - **Placement** takes a score from the customer's own test (0 to 100) and maps it to CEFR.
-- **Lesson score** is the five-criteria summary (range, accuracy, fluency, interaction, coherence) written at the end of each lesson (`services/partner_end.py`). The level rules are in `services/partner_levels.py`. Check them against real learners before selling.
+- **Lesson score** is the five-criteria summary (range, accuracy, fluency, interaction, coherence) written at the end of each lesson (`services/partner/partner_end.py`). The level rules are in `services/partner/partner_levels.py`. Check them against real learners before selling.
 - **Topic guard** is rule-based, not a full classifier.
 - **Quota** is checked before each call and updated after it, without reserving tokens in advance.
 - **Prices** in the config are placeholders.
@@ -184,4 +193,4 @@ The database tables are created on startup, and selected added columns are handl
 
 ## Deployment
 
-The steps for whoever deploys the site, with the variables and the checks, are in [docs/deployment.md](docs/deployment.md).
+The steps for whoever deploys the site, with the variables and the checks, are in [docs/operations/deployment.md](docs/operations/deployment.md).

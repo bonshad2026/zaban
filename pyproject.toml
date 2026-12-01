@@ -22,8 +22,8 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-where = ["src/backend", "src/frontend"]
+where = ["src"]
 
 [tool.setuptools.package-data]
-zaban = ["seed_media/help/*"]
-zaban_frontend = ["static/*.html", "static/*.js", "static/css/*", "static/js/*", "static/img/*", "static/partials/*", "static/vendor/*/*"]
+backend = ["seed_media/help/*"]
+frontend = ["static/*.html", "static/pages/*/*.html", "static/*.js", "static/css/*", "static/js/*", "static/js/*/*", "static/img/*", "static/partials/*", "static/vendor/*/*"]

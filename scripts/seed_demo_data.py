@@ -47,10 +47,10 @@ def main() -> None:
     os.environ.setdefault("ADMIN_PASSWORD", "admin-demo-123")
     os.environ.pop("ANTHROPIC_API_KEY", None)  # Seeding never calls the model, so no cost is made.
 
-    from zaban import models  # noqa: F401  (registers every table)
-    from zaban.config import settings
-    from zaban.db import Base, SessionLocal, engine
-    from zaban.models import (
+    from backend.database import models  # noqa: F401  (registers every table)
+    from backend.config import settings
+    from backend.database.connection import Base, SessionLocal, engine
+    from backend.database.models import (
         AppSetting,
         BillingPlan,
         ConsultRequest,
@@ -69,9 +69,9 @@ def main() -> None:
         TutorSession,
         utcnow,
     )
-    from zaban.seed import seed_demo_accounts, seed_demo_plans, seed_demo_tenant
-    from zaban.services.curriculum import seed_curriculum
-    from zaban.services.passwords import hash_password
+    from backend.seed import seed_demo_accounts, seed_demo_plans, seed_demo_tenant
+    from backend.services.learning.curriculum import seed_curriculum
+    from backend.services.accounts.passwords import hash_password
     
     Base.metadata.create_all(engine)
     with SessionLocal() as db:

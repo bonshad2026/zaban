@@ -1,7 +1,7 @@
 import os
 
-from zaban.database.connection import SessionLocal
-from zaban.database.models import Guardian, Student
+from backend.database.connection import SessionLocal
+from backend.database.models import Guardian, Student
 
 # The demo adult from the test environment. Learning for oneself is the only way a learner signs in now.
 PARENT_PHONE = os.environ["ZABAN_DEMO_PARENT_PHONE"]

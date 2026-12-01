@@ -20,7 +20,7 @@ os.environ.pop("ANTHROPIC_API_KEY", None)
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from zaban.main import app  # noqa: E402
+from backend.main import app  # noqa: E402
 
 
 @pytest.fixture()
