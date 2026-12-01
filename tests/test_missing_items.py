@@ -3,8 +3,8 @@ import os
 import sys
 from pathlib import Path
 
-from zaban.db import SessionLocal
-from zaban.models import ConsultRequest, HelpContent, SelfTest, Student
+from zaban.database.connection import SessionLocal
+from zaban.database.models import ConsultRequest, HelpContent, SelfTest, Student
 from zaban.services.curriculum import band_code
 from zaban.services.skill_levels import speaking_level
 from helpers_learner import learner_login, self_student
@@ -151,7 +151,7 @@ def test_a_message_sent_after_the_time_is_kept_and_the_test_ends(client):
     # When the time runs out, the learner's last message is saved and the evaluation is written on it.
     from datetime import timedelta
 
-    from zaban.models import utcnow
+    from zaban.database.models import utcnow
 
     learner_login(client)
     test = client.post("/v1/web/student/self-tests", json={"kind": "suggested", "skill": "speaking", "minutes": 5}).json()

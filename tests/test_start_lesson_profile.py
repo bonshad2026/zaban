@@ -1,7 +1,7 @@
 from helpers_learner import PARENT_PHONE, learner_login, self_student
 from zaban.api import _require_complete_profile
-from zaban.db import SessionLocal
-from zaban.models import Guardian, LearnerDetails
+from zaban.database.connection import SessionLocal
+from zaban.database.models import Guardian, LearnerDetails
 from zaban.services.learner_details import save_details
 
 

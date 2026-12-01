@@ -4,8 +4,8 @@ import os
 import pytest
 from sqlalchemy import inspect
 
-from zaban.db import SessionLocal, engine
-from zaban.models import PhraseItem
+from zaban.database.connection import SessionLocal, engine
+from zaban.database.models import PhraseItem
 from zaban.services.partner_settings import PARTNER_SETTINGS, normalize, partner_value
 from zaban.services.phrase_library import add_phrase, phrase_key
 from zaban.services.settings_store import get_setting, set_setting

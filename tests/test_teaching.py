@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.main import app
-from zaban.models import OtpCode
+from zaban.database.models import OtpCode
 from zaban.services.sms import dev_outbox
 
 

@@ -3,9 +3,9 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.main import app
-from zaban.models import Guardian, utcnow
+from zaban.database.models import Guardian, utcnow
 from zaban.services.sms import dev_outbox
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]

@@ -2,8 +2,8 @@ import uuid
 from datetime import timedelta
 
 from zaban.curriculum_data import BAND_CODES
-from zaban.db import SessionLocal
-from zaban.models import LessonTopic, Student, Tenant, TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LessonTopic, Student, Tenant, TutorSession, utcnow
 from zaban.services.curriculum import choose_topic, ordered_topics, path_topics, set_topic_order
 
 

@@ -16,7 +16,7 @@
 
 قبلاً ثبت‌نام به «اولین مشتری فعال» وصل بود؛ اگر هیچ مشتری‌ای وجود نداشت، ثبت‌نام خطای «سرویس آماده نیست» می‌داد. این وابستگی برداشته شد.
 
-حالا ثبت‌نام از یک حساب داخلی استفاده می‌کند که خود سایت می‌سازد (`src/zaban/services/tenants.py`):
+حالا ثبت‌نام از یک حساب داخلی استفاده می‌کند که خود سایت می‌سازد (`src/backend/zaban/services/tenants.py`):
 
 - نام: «گفتاریار»، نوع `platform`.
 - کلید API ندارد؛ مقدار ذخیره‌شده هش هیچ کلیدی نیست، پس هیچ درخواستی نمی‌تواند به آن وصل شود.
@@ -86,7 +86,7 @@
 
 ### ترتیب مصرف
 
-هر درخواست درس یا گفت‌وگو اول از توکن پلن کم می‌کند و فقط اگر توکن پلن تمام شده باشد، سراغ توکن‌های خریداری‌شده می‌رود (`charge_plan_tokens` در `src/zaban/services/payments.py`).
+هر درخواست درس یا گفت‌وگو اول از توکن پلن کم می‌کند و فقط اگر توکن پلن تمام شده باشد، سراغ توکن‌های خریداری‌شده می‌رود (`charge_plan_tokens` در `src/backend/zaban/services/payments.py`).
 
 ---
 
@@ -122,12 +122,12 @@
 
 | موضوع | فایل |
 |---|---|
-| حساب داخلی سایت | `src/zaban/services/tenants.py` |
-| قواعد پلن، رزرو، مصرف و بررسی دسترسی | `src/zaban/services/payments.py` |
-| مسیرهای پلن، بسته، پرداخت و گزارش مصرف | `src/zaban/billing.py` |
-| تعریف پلن و بسته در پنل | `src/zaban/admin.py`، `static/admin.html`، `static/js/admin.js` |
+| حساب داخلی سایت | `src/backend/zaban/services/tenants.py` |
+| قواعد پلن، رزرو، مصرف و بررسی دسترسی | `src/backend/zaban/services/payments.py` |
+| مسیرهای پلن، بسته، پرداخت و گزارش مصرف | `src/backend/zaban/billing.py` |
+| تعریف پلن و بسته در پنل | `src/backend/zaban/admin.py`، `static/admin.html`، `static/js/admin.js` |
 | صفحه‌ی پلن | `static/plan.html`، `static/js/plan.js` |
-| ستون‌های تازه‌ی دیتابیس | `ADDED_COLUMNS` در `src/zaban/db.py` |
+| ستون‌های تازه‌ی دیتابیس | `ADDED_COLUMNS` در `src/backend/zaban/database/connection.py` |
 
 ---
 

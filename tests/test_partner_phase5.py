@@ -2,7 +2,7 @@
 # Speech is turned into text in the browser; the server never receives audio. Shadowing and pronunciation are modes of the lesson rhythm.
 import pytest
 
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.services import partner_prompt
 from zaban.services.partner_output import MODES, parse_output
 from zaban.services.partner_rhythm import MODE_LABELS, validate_rhythm

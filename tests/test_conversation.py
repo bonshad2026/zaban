@@ -3,8 +3,8 @@ from datetime import timedelta
 
 from zaban.conversation import service
 from zaban.conversation.models import ConvMessage, ConvPrompt, Conversation
-from zaban.db import SessionLocal
-from zaban.models import LearnerDetails, Student, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LearnerDetails, Student, utcnow
 from zaban.services.settings_store import PROMPT_TOKEN_TTL_KEY, set_setting
 
 DEMO = {"X-API-Key": os.environ["ZABAN_DEMO_API_KEY"]}

@@ -1,7 +1,7 @@
 import uuid
 
-from zaban.db import SessionLocal
-from zaban.models import Guardian, Tenant, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import Guardian, Tenant, utcnow
 from zaban.services.referrals import ALPHABET, CODE_LENGTH, new_code, referral_summary
 
 

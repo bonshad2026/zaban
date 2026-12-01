@@ -1,7 +1,7 @@
 import os
 
-from zaban.db import SessionLocal
-from zaban.models import HelpContent
+from zaban.database.connection import SessionLocal
+from zaban.database.models import HelpContent
 from zaban.services.curriculum import band_code
 from helpers_learner import learner_login, self_student
 
@@ -100,7 +100,7 @@ def test_tags_are_saved_and_can_be_changed_later(client):
 def test_learner_filters_by_tag_and_gets_the_options(client):
     _admin(client)
     with SessionLocal() as db:
-        from zaban.models import HelpTag
+        from zaban.database.models import HelpTag
         tag = db.query(HelpTag).filter(HelpTag.label == "موسیقی").one()
         tag_id = tag.id
     client.post("/v1/admin/api/help-content", json=_body(client, "Music story", tag_ids=[tag_id]))
@@ -159,7 +159,7 @@ def test_admin_can_add_a_plan_with_a_token_cap_and_delete_it(client):
 
 
 def test_a_plan_with_payments_is_not_deleted(client):
-    from zaban.models import BillingPlan, Guardian, Payment
+    from zaban.database.models import BillingPlan, Guardian, Payment
     from helpers_learner import PARENT_PHONE
 
     _admin(client)

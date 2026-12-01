@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from zaban.db import SessionLocal
-from zaban.models import LearnerMemory, LearnerMemoryVersion, Message, PhraseItem, PhraseReview, Student, Tenant, TutorSession, new_id, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LearnerMemory, LearnerMemoryVersion, Message, PhraseItem, PhraseReview, Student, Tenant, TutorSession, new_id, utcnow
 from zaban.services import partner_end
 from zaban.services.ai_gateway import AIResult
 from zaban.services.partner_budget import reserve_reached, tokens_left, warnings

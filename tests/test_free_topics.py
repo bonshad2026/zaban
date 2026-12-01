@@ -1,10 +1,10 @@
 from datetime import timedelta
 
 from helpers_learner import demo_student, learner_login
-from zaban.db import SessionLocal
-from zaban.models import TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import TutorSession, utcnow
 from zaban.services.free_topics import TOPICS, suggest_topic
-from zaban.models import Student
+from zaban.database.models import Student
 
 
 def test_the_suggestion_avoids_the_topics_of_recent_free_talks(client):

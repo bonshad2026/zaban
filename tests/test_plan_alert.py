@@ -4,8 +4,8 @@ from datetime import timedelta
 import pytest
 
 from helpers_learner import PARENT_PHONE, learner_login
-from zaban.db import SessionLocal
-from zaban.models import Guardian, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import Guardian, utcnow
 from zaban.services.settings_store import set_setting
 
 @pytest.fixture(autouse=True)

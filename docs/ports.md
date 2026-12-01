@@ -13,8 +13,11 @@ To change the zaban Docker port, set `ZABAN_PORT` in the `.env` file (for exampl
 
 Development run with the sample database:
 
-```bash
-DATABASE_URL=sqlite:///zaban-sample.db PYTHONPATH=src .venv/Scripts/python.exe -m uvicorn zaban.main:app --port 8010
+```powershell
+$env:DATABASE_URL = "sqlite:///zaban-sample.db"
+$env:BASE_URL = "http://127.0.0.1:8010"
+$env:PYTHONPATH = "src/backend;src/frontend"
+.venv\Scripts\python.exe -m uvicorn zaban.main:app --port 8010
 ```
 
 When you add another program, give it a port from the table that is not used yet, and add a row here.

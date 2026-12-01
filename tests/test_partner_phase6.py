@@ -4,8 +4,8 @@ import uuid
 
 import pytest
 
-from zaban.db import SessionLocal
-from zaban.models import ContentItem, Student, Tenant, new_id
+from zaban.database.connection import SessionLocal
+from zaban.database.models import ContentItem, Student, Tenant, new_id
 from zaban.services import partner_prompt
 from zaban.services.content_library import active_item, add_item, validate_item
 from zaban.services.partner_prompt import MODE_SPECS, mode_part

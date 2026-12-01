@@ -3,8 +3,8 @@ import os
 
 import pytest
 
-from zaban.db import SessionLocal
-from zaban.models import Guardian, PlanReservation
+from zaban.database.connection import SessionLocal
+from zaban.database.models import Guardian, PlanReservation
 from helpers_learner import learner_login, self_student
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
@@ -319,8 +319,8 @@ def test_zarinpal_checkout_sends_the_amount_in_rials_and_a_callback(client, monk
 
 def test_zarinpal_callback_marks_paid_only_after_verification(client, monkeypatch):
     from zaban.services import payments as payments_module
-    from zaban.db import SessionLocal
-    from zaban.models import Payment
+    from zaban.database.connection import SessionLocal
+    from zaban.database.models import Payment
     from zaban.services.settings_store import PAYMENT_PROVIDER_KEY, ZARINPAL_MERCHANT_KEY, set_setting
 
     sent: list = []
@@ -347,8 +347,8 @@ def test_zarinpal_callback_marks_paid_only_after_verification(client, monkeypatc
 
 def test_zarinpal_refuses_when_the_verification_fails(client, monkeypatch):
     from zaban.services import payments as payments_module
-    from zaban.db import SessionLocal
-    from zaban.models import Payment
+    from zaban.database.connection import SessionLocal
+    from zaban.database.models import Payment
 
     sent: list = []
     _admin(client)

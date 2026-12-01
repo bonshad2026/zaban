@@ -7,8 +7,8 @@ from datetime import timedelta
 import pytest
 
 from test_api import DEMO, _complete_profile, _create_student, _give_consent
-from zaban.db import SessionLocal
-from zaban.models import LearnerError, LearnerPhrase, PhraseItem, PhraseReview, SessionLogEntry, Student, Tenant, TutorSession, new_id, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LearnerError, LearnerPhrase, PhraseItem, PhraseReview, SessionLogEntry, Student, Tenant, TutorSession, new_id, utcnow
 from zaban.services import partner_prompt
 from zaban.services.ai import TutorReply
 from zaban.services.partner_output import parse_output

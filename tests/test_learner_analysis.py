@@ -1,6 +1,6 @@
 from helpers_learner import demo_student, learner_login
-from zaban.db import SessionLocal
-from zaban.models import LearnerAnalysis, Student
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LearnerAnalysis, Student
 from zaban.services import learner_analysis
 from zaban.services.ai_gateway import AIResult
 

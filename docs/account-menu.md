@@ -52,19 +52,19 @@ The browser resizes a picked photo to a 256 px square JPEG (`readPhoto` in `comm
 | POST | `/web/logout` | Sign out on this browser. |
 | GET | `/web/me` | Who is signed in (name, plan status, own learning). |
 
-Validation lives in `src/zaban/account.py` (`ProfileUpdate`, `EMAIL_PATTERN`, `AVATAR_PATTERN`). Errors use the server's English detail strings. The browser turns them into Persian or English sentences through `ERROR_TEXT` and `ERROR_TEXT_EN` in `common.js`. A new server message needs an entry in both lists, or it shows the generic text.
+Validation lives in `src/backend/zaban/account.py` (`ProfileUpdate`, `EMAIL_PATTERN`, `AVATAR_PATTERN`). Errors use the server's English detail strings. The browser turns them into Persian or English sentences through `ERROR_TEXT` and `ERROR_TEXT_EN` in `common.js`. A new server message needs an entry in both lists, or it shows the generic text.
 
 ## Where the code is
 
-- `src/zaban/static/partials/header.html`: the header markup and the two `<dialog>` forms (`accInfoDialog`, `accPasswordDialog`). The header partial is injected into every page by `_page` in `main.py`.
-- `src/zaban/static/js/common.js`:
+- `src/frontend/zaban_frontend/static/partials/header.html`: the header markup and the two `<dialog>` forms (`accInfoDialog`, `accPasswordDialog`). The header partial is injected into every page by `_page` in `main.py`.
+- `src/frontend/zaban_frontend/static/js/common.js`:
   - `initSiteHeader()`: checks sign-in with `/web/me`, draws the signed-in header, and draws the second row. It can run again. The listeners are wired once (`headerWired`).
   - `buildAccountMenu()`: the round button and its menu.
   - `openPersonalDetails()`, `setupAccountForms()`, `readPhoto()`, `signOut()`, `signOutEverywhere()`.
-- `src/zaban/static/css/app.css`: header and menu styles, search for `account-menu`, `account-dialog`, `avatar-`.
-- `src/zaban/static/js/login.js` and `student.js`: their `login()` calls `Z.initSiteHeader()` after a successful sign-in. The header is drawn as a guest on page load, so this call is what shows the menu without a refresh.
-- `src/zaban/static/profile.html` and `js/profile.js`: an older profile page with a name form and a password form. It still works, because `PUT /web/user/profile` accepts a name alone. It duplicates the header dialogs, so it may be removed later.
-- Database: `src/zaban/models.py` (`Guardian`), and `ADDED_COLUMNS` in `src/zaban/db.py`. The new columns are added to an existing database at startup.
+- `src/frontend/zaban_frontend/static/css/app.css`: header and menu styles, search for `account-menu`, `account-dialog`, `avatar-`.
+- `src/frontend/zaban_frontend/static/js/login.js` and `student.js`: their `login()` calls `Z.initSiteHeader()` after a successful sign-in. The header is drawn as a guest on page load, so this call is what shows the menu without a refresh.
+- `src/frontend/zaban_frontend/static/profile.html` and `js/profile.js`: an older profile page with a name form and a password form. It still works, because `PUT /web/user/profile` accepts a name alone. It duplicates the header dialogs, so it may be removed later.
+- Database: `src/backend/zaban/database/models.py` (`Guardian`), and `ADDED_COLUMNS` in `src/backend/zaban/database/connection.py`. The new columns are added to an existing database at startup.
 
 ## Element IDs
 
@@ -101,5 +101,5 @@ The dialog controls use the `acc` prefix (`accName`, `accEmail`, `accAge`, `accG
 - Each adult has one referral code (`guardians.referral_code`). The same code is the teacher code: anyone who enters it can choose that adult as their teacher.
 - Profile menu «تعیین مربی» (`accTeacherDialog` in `partials/header.html`, logic in `common.js`): shows the adult's own code, the current teacher, and lets them look up a code, confirm it, and save. Removing the teacher is immediate.
 - Choosing a teacher is stored in `guardians.teacher_id`. One teacher per adult, no limit on students per teacher.
-- Endpoints (`src/zaban/teaching.py`): `GET/PUT/DELETE /v1/web/user/teacher`, `POST /v1/web/user/teacher/lookup`, `GET /v1/web/user/students`, `GET /v1/web/user/students/{id}/progress` and `/report`. A teacher can read only the adults whose `teacher_id` is theirs; anyone else gets 404.
+- Endpoints (`src/backend/zaban/teaching.py`): `GET/PUT/DELETE /v1/web/user/teacher`, `POST /v1/web/user/teacher/lookup`, `GET /v1/web/user/students`, `GET /v1/web/user/students/{id}/progress` and `/report`. A teacher can read only the adults whose `teacher_id` is theirs; anyone else gets 404.
 - «دانش‌آموزان من» (`/students`, `static/students.html`, `static/js/students.js`) appears in the header only when `/v1/web/me` reports at least one student.

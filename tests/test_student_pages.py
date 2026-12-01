@@ -1,8 +1,8 @@
 import os
 from datetime import timedelta
 
-from zaban.db import SessionLocal
-from zaban.models import BillingPlan, Payment, Student, TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import BillingPlan, Payment, Student, TutorSession, utcnow
 from helpers_learner import learner_login, self_student
 
 

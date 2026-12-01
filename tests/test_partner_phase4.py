@@ -5,8 +5,8 @@ from datetime import timedelta
 
 import pytest
 
-from zaban.db import SessionLocal
-from zaban.models import LearnerError, LearnerMemory, LearnerMemoryVersion, LearnerPhrase, SelfTest, SelfTestMessage, Student, Tenant, new_id, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LearnerError, LearnerMemory, LearnerMemoryVersion, LearnerPhrase, SelfTest, SelfTestMessage, Student, Tenant, new_id, utcnow
 from zaban.services import partner_end, self_test
 from zaban.services.ai_gateway import AIResult
 from zaban.services.partner_notebook import NOTEBOOK_HEADINGS

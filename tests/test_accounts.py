@@ -9,8 +9,8 @@ DEMO = {"X-API-Key": os.environ["ZABAN_DEMO_API_KEY"]}
 
 
 def test_learner_chooses_an_accent_and_the_lesson_prompt_uses_it(client):
-    from zaban.db import SessionLocal
-    from zaban.models import Student
+    from zaban.database.connection import SessionLocal
+    from zaban.database.models import Student
     from zaban.services.learner import get_accent, set_accent
     from zaban.services.partner_prompt import build_prompt
 

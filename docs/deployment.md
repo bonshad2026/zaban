@@ -4,19 +4,23 @@ This is the guide for whoever deploys zaban (Liara or another server). Read it b
 
 ## 1. What the server needs
 
-Set these as environment variables on the server (Liara: the app's environment settings). Nothing else is read from the environment.
+Set these as environment variables on the server (Liara: the app's environment settings). Optional development-only demo variables are listed below.
 
 | Variable | Value | Note |
 |---|---|---|
 | `ENVIRONMENT` | `production` | Required. The app refuses to start without `SECRET_KEY` in production. |
 | `SECRET_KEY` | long random text | Required. Keep it: changing it signs everyone out. |
 | `DATABASE_URL` | SQLite file URL | Required for shared staging; use persistent storage. |
-| `BASE_URL` | `https://<domain>` or `https://<domain>/zaban` | The full public address. The path is needed when the site shares a domain. This is also the address used for the payment return. |
+| `BASE_URL` | `https://<domain>` or `https://<domain>/zaban` | The full public address, including the path when needed; also used for payment returns. If unset, the code defaults to `http://127.0.0.1:8020`; set it explicitly on servers. |
 | `ADMIN_PASSWORD` | strong password | Without it nobody can sign in to `/admin`. |
-| `OTP_TTL_SECONDS` | `60` | How long an SMS code is valid. |
-| `SESSION_TOKEN_TTL`, `WEB_SESSION_TTL` | `900`, `43200` | Session lengths in seconds. |
+| `OTP_TTL_SECONDS` | `60` | How long an SMS code is valid, as a positive integer in seconds. |
+| `SESSION_TOKEN_TTL`, `WEB_SESSION_TTL` | `900`, `43200` | Session lengths as positive integers in seconds. |
 | `ZABAN_PORT` | `8020` | Only for Docker Compose. |
-| `CONVERSATION_ALLOWED_ORIGINS` | comma-separated URLs | Only if another website calls the conversation API from a browser. |
+| `CONVERSATION_ALLOWED_ORIGINS` | comma-separated HTTP(S) origins | Only if another website calls the conversation API from a browser; origins cannot include paths. |
+
+`ENVIRONMENT` accepts `development` or `production`. Optional legacy demo variables `ZABAN_DEMO_API_KEY`, `ZABAN_DEMO_PARENT_PHONE`, and `ZABAN_DEMO_PARENT_PASSWORD` are used only for development seed data. Do not set them in production. Their names do not imply child accounts.
+
+Docker Compose overrides `DATABASE_URL` from `.env` with its persistent SQLite volume path. For direct local execution, set `BASE_URL` to the actual public address and port, for example `http://127.0.0.1:8010`; `.env` is loaded by Compose, not automatically by a direct Python run.
 
 ## 2. Service settings (SMS, payment, AI, prices, contact)
 

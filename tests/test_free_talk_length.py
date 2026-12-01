@@ -1,8 +1,8 @@
 # Free conversation: the learner chooses a length from the same list as a lesson, or no time limit.
 from test_api import DEMO
 from test_partner_phase3 import _with_plan
-from zaban.db import SessionLocal
-from zaban.models import TutorSession
+from zaban.database.connection import SessionLocal
+from zaban.database.models import TutorSession
 
 
 def test_free_talk_uses_the_chosen_length_and_tells_the_prompt(client):
@@ -38,7 +38,7 @@ def test_free_talk_only_accepts_the_lesson_lengths(client):
 def test_an_empty_model_reply_gives_a_notice_and_no_blank_message(client, monkeypatch):
     # The model can send no text. The learner gets a short notice, and no blank message is stored or sent back later.
     from zaban.api import EMPTY_REPLY_NOTICE
-    from zaban.models import Message
+    from zaban.database.models import Message
     from zaban.services.ai import TutorReply
 
     student_id = _with_plan(client)

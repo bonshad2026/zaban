@@ -2,9 +2,9 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.main import app
-from zaban.models import BillingPlan, Guardian, OtpCode, Payment, PlanReservation, Tenant, utcnow
+from zaban.database.models import BillingPlan, Guardian, OtpCode, Payment, PlanReservation, Tenant, utcnow
 from zaban.services.payments import charge_plan_tokens, confirm_payment
 from zaban.services.sms import dev_outbox
 

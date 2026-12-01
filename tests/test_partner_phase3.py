@@ -7,8 +7,8 @@ from datetime import timedelta
 import pytest
 
 from test_api import DEMO, _complete_profile, _create_student, _give_consent
-from zaban.db import SessionLocal
-from zaban.models import TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import TutorSession, utcnow
 from zaban.services import partner_prompt
 from zaban.services.ai import TutorReply
 from zaban.services.partner_prompt import sentence_seconds, turn_block
@@ -106,7 +106,7 @@ def test_a_good_edit_is_kept_in_its_order():
 # ---- translation timing and the turn block (section 4.2) ----
 
 def test_sentence_time_follows_the_fluency_level(client):
-    from zaban.models import Student
+    from zaban.database.models import Student
 
     with SessionLocal() as db:
         student = Student(id="x", tenant_id="t", external_user_id="x", level_fluency="B1")

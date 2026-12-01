@@ -2,8 +2,8 @@ from datetime import timedelta
 
 from helpers_learner import learner_login, self_student
 
-from zaban.db import SessionLocal
-from zaban.models import LessonTopic, Student, TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LessonTopic, Student, TutorSession, utcnow
 from zaban.services.curriculum import DEFAULT_LEVEL, band_code, path_topics, variant_for
 
 

@@ -3,7 +3,7 @@ import os
 import pytest
 
 from zaban.config import settings
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.services import sms
 from zaban.services.settings_store import (
     CONTACT_EMAIL_KEY,

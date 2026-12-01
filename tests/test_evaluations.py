@@ -1,7 +1,7 @@
 # Every evaluated activity is kept in the one evaluation table (stage 1 of the per-skill level plan).
 from helpers_learner import learner_login, self_student
-from zaban.db import SessionLocal
-from zaban.models import LearnerEvaluation, SelfTest
+from zaban.database.connection import SessionLocal
+from zaban.database.models import LearnerEvaluation, SelfTest
 
 
 def test_a_finished_self_test_is_recorded_in_the_evaluation_table(client, monkeypatch):

@@ -2,7 +2,7 @@
 
 A one-to-one AI English tutoring service (گفتاریار). Each lesson is one student and one AI tutor. The lesson runs by turns: the student speaks or types and presses Send, then the tutor answers in text (and by voice, when the browser supports speech synthesis), then the student's turn again.
 
-This project is independent and lives in its own git repository.
+This project is independent and lives in its own git repository. Backend Python code is under `src/backend/zaban/`; frontend assets are under `src/frontend/zaban_frontend/static/`. Both packages are installed together.
 
 ## Setup (first time)
 
@@ -44,8 +44,8 @@ The app is then at http://127.0.0.1:8020 (or the port set by `ZABAN_PORT`).
 ### Demo accounts (optional, development only)
 
 To create demo accounts for testing, fill these values in `.env` and restart:
-`ZABAN_DEMO_API_KEY`, `ZABAN_DEMO_PARENT_PHONE`, `ZABAN_DEMO_STUDENT_USERNAME`, `ZABAN_DEMO_STUDENT_PASSWORD` (the demo learner's password).
-If any of them is empty, no demo data is created. Never fill these in production.
+`ZABAN_DEMO_API_KEY`, `ZABAN_DEMO_PARENT_PHONE`, and optionally `ZABAN_DEMO_PARENT_PASSWORD`.
+The key creates a demo tenant; adding the phone creates a demo adult, with a password only if supplied. These legacy variable names do not create child accounts. Never fill these in production.
 
 Without a key the app runs in **offline mode**, so the whole flow can be tested for free. The `mode` field in the API shows `live` or `offline`.
 
@@ -166,7 +166,7 @@ The trailing slash in `proxy_pass` is what removes `/zaban`. Without it the app 
 
 ## Changing the database schema
 
-The database tables are created on startup, and selected added columns are handled by `ADDED_COLUMNS` in `src/zaban/db.py`. Other schema changes require a migration. Back up the database before migrating; do not delete Docker volumes to apply schema changes.
+The database tables are created on startup, and selected added columns are handled by `ADDED_COLUMNS` in `src/backend/zaban/database/connection.py`. Other schema changes require a migration. Back up the database before migrating; do not delete Docker volumes to apply schema changes.
 
 ## Current limits (MVP)
 
@@ -180,7 +180,7 @@ The database tables are created on startup, and selected added columns are handl
 - **Voice** uses the browser's speech recognition and speech synthesis (Chrome or Edge). Chrome sends the audio to Google. Before real users rely on it, move speech to a server-side provider with clear data terms. Use headphones so the tutor's voice is not picked up by the microphone.
 - **Background image** is a built-in SVG under a dark overlay. Replace it with a photo only after confirming its license.
 - **Passwords and codes**: passwords are hashed with PBKDF2. SMS codes are stored only as HMAC hashes, expire after 5 minutes, and allow 5 tries. A learner's password can be changed by the tenant (customer) that created the learner.
-- **Adult accounts** are created by the first sign-in with a name. Tenant selection uses the first active tenant, so one tenant per site is assumed.
+- **Adult accounts** registered on the website use the internal platform tenant. API customers retain their own tenants.
 
 ## Deployment
 

@@ -2,8 +2,8 @@ import os
 import uuid
 
 from zaban.curriculum_data import TOPICS
-from zaban.db import SessionLocal
-from zaban.models import CurriculumTopic, CurriculumVariant, LessonTopic, Student, Tenant, TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import CurriculumTopic, CurriculumVariant, LessonTopic, Student, Tenant, TutorSession, utcnow
 from zaban.services.curriculum import (
     choose_topic,
     create_variant,

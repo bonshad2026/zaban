@@ -6,8 +6,8 @@ import uuid
 from datetime import timedelta
 
 from helpers_learner import learner_login, self_student
-from zaban.db import SessionLocal
-from zaban.models import TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import TutorSession, utcnow
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 CRITERIA = ["level_range", "level_accuracy", "level_fluency", "level_interaction", "level_coherence"]
@@ -37,7 +37,7 @@ def test_time_up_leaves_the_lesson_open_until_the_learner_decides(client):
     from datetime import timedelta as _td
 
     from helpers_learner import PARENT_PHONE
-    from zaban.models import Guardian
+    from zaban.database.models import Guardian
 
     learner_login(client)
     with SessionLocal() as db:
@@ -71,7 +71,7 @@ def test_time_up_leaves_the_lesson_open_until_the_learner_decides(client):
 
 
 def test_lesson_summary_shows_the_criteria_and_the_phrases_of_the_lesson(client):
-    from zaban.models import PhraseItem, SessionLogEntry
+    from zaban.database.models import PhraseItem, SessionLogEntry
     from zaban.services.phrase_library import add_phrase, phrase_key
 
     learner_login(client)
@@ -168,7 +168,7 @@ def test_shadowing_turn_returns_the_target_and_the_check(client, monkeypatch):
     from helpers_learner import PARENT_PHONE
     from test_api import DEMO, _complete_profile, _create_student, _give_consent
     from zaban.services.ai import TutorReply
-    from zaban.models import Guardian
+    from zaban.database.models import Guardian
 
     replies = iter([
         _json.dumps({"mode": "shadowing", "reply": "Repeat after me.", "target": "I like green tea.", "feedback": None, "new_phrase": None, "next_action": "continue"}),
@@ -198,10 +198,10 @@ def test_shadowing_turn_returns_the_target_and_the_check(client, monkeypatch):
 
 
 def test_prompt_sections_follow_the_example_document(client):
-    from zaban.models import Tenant
+    from zaban.database.models import Tenant
     from zaban.services.partner_prompt import build_parts
-    from zaban.models import Student
-    from zaban.models import new_id as _new_id
+    from zaban.database.models import Student
+    from zaban.database.models import new_id as _new_id
 
     with SessionLocal() as db:
         tenant = db.query(Tenant).first()
@@ -218,15 +218,15 @@ def test_prompt_sections_follow_the_example_document(client):
 def test_a_simulated_trial_learner_moves_up_and_the_notebook_follows(client, monkeypatch):
     import json as _json
 
-    from zaban.models import LearnerMemory, LearnerMemoryVersion, Message, Student
-    from zaban.models import TutorSession as _Lesson
-    from zaban.models import new_id as _new_id
+    from zaban.database.models import LearnerMemory, LearnerMemoryVersion, Message, Student
+    from zaban.database.models import TutorSession as _Lesson
+    from zaban.database.models import new_id as _new_id
     from zaban.services import partner_end
     from zaban.services.ai_gateway import AIResult
     from zaban.services.partner_end import finish_partner_session
     from zaban.services.partner_notebook import NOTEBOOK_HEADINGS
     from zaban.services.partner_prompt import build_prompt
-    from zaban.models import Tenant
+    from zaban.database.models import Tenant
 
     notebook = "\n\n".join(f"## {heading}\nShort note." for heading in NOTEBOOK_HEADINGS)
 

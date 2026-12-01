@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 from helpers_learner import demo_student, learner_login
-from zaban.db import SessionLocal
-from zaban.models import SelfTest, TutorSession, utcnow
+from zaban.database.connection import SessionLocal
+from zaban.database.models import SelfTest, TutorSession, utcnow
 
 
 def test_a_cancelled_lesson_and_test_leave_the_active_slot_the_list_and_the_reports(client):

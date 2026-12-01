@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.services import ai_gateway
 from zaban.services.settings_store import AI_API_KEY_KEY, AI_BASE_URL_KEY, AI_MODEL_KEY, AI_PROVIDER_KEY, set_setting
 
@@ -66,7 +66,7 @@ def test_empty_key_or_model_means_offline_reply(client):
 
 
 def test_cost_uses_the_price_of_the_chosen_model(client):
-    from zaban.models import Tenant, Usage
+    from zaban.database.models import Tenant, Usage
     from zaban.services.metering import record_usage, session_usage
 
     _admin(client)

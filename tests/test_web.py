@@ -5,9 +5,9 @@ from datetime import timedelta
 from fastapi.testclient import TestClient
 
 from zaban.config import settings
-from zaban.db import SessionLocal
+from zaban.database.connection import SessionLocal
 from zaban.main import app
-from zaban.models import LearnerDetails, OtpCode, Student, utcnow
+from zaban.database.models import LearnerDetails, OtpCode, Student, utcnow
 from zaban.services.otp import normalize_phone
 from zaban.services.passwords import hash_password, verify_password
 from zaban.services.sms import dev_outbox
