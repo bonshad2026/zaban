@@ -35,6 +35,8 @@ def test_pages_point_every_link_and_source_at_the_base_path(client):
     assert 'window.ZABAN_BASE="/zaban";' in html
     assert 'href="/zaban/static/css/app.css' in html
     assert 'src="/zaban/static/js/common.js' in html
+    assert 'data-rtl="/zaban/static/vendor/bootstrap/bootstrap.rtl.min.css"' in html
+    assert 'data-ltr="/zaban/static/vendor/bootstrap/bootstrap.min.css"' in html
     # No link or source is left at the root of the domain.
     assert re.search(r'\s(?:href|src|action)="/(?!/|zaban/)', html) is None
 
@@ -43,6 +45,8 @@ def test_pages_are_unchanged_without_a_base_path(client):
     html = client.get("/login").text
     assert "window.ZABAN_BASE" not in html
     assert 'href="/static/css/app.css' in html
+    assert 'data-rtl="/static/vendor/bootstrap/bootstrap.rtl.min.css"' in html
+    assert 'data-ltr="/static/vendor/bootstrap/bootstrap.min.css"' in html
 
 
 def test_the_sign_in_cookie_is_scoped_to_the_base_path(client):

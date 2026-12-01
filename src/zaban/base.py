@@ -22,7 +22,7 @@ def cookie_path() -> str:
     return base_path() or "/"
 
 
-_LINK_ATTRIBUTE = re.compile(r"""(\s(?:href|src|action)=["'])/(?!/)""")
+_LINK_ATTRIBUTE = re.compile(r"""(\s(?:href|src|action|data-rtl|data-ltr)=["'])/(?!/)""")
 
 
 def prefix_html(html: str) -> str:
