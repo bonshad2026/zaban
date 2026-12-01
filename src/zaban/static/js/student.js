@@ -100,7 +100,8 @@
   function planAlertText(alert) {
     if (alert.kind === "no_plan") return Z.pick("شما پلن فعال ندارید. برای شروع جلسه ابتدا یک پلن انتخاب و پرداخت کنید.", "You do not have an active plan. Choose and pay for a plan before you start a lesson.");
     if (alert.kind === "expired") return Z.pick("اعتبار پلن شما تمام شده است. برای ادامه‌ی جلسه‌ها پلن تازه بخرید.", "Your plan has expired. Buy a new plan to keep learning.");
-    if (alert.kind === "tokens_used") return Z.pick("توکن‌های پلن شما تمام شده است. برای جلسه‌ی بعدی پلن تازه بخرید.", "Your plan tokens are used up. Buy a new plan for the next lesson.");
+    // The period can still be running with every plan token spent; the bought tokens go on, or a new plan is booked.
+    if (alert.kind === "tokens_used") return Z.pick("توکن‌های پلن شما تمام شده است. برای ادامه، توکن شارژ کنید یا پلن تازه بخرید.", "Your plan tokens are used up. Buy tokens to continue, or buy a new plan.");
     if (alert.kind === "tokens") return Z.pick(`فقط ${alert.remaining_percent}٪ از توکن‌های پلن شما باقی مانده است.`, `Only ${alert.remaining_percent}% of your plan tokens are left.`);
     if (alert.kind === "expiry") {
       if (alert.days_left <= 0) return Z.pick("پلن شما امروز اعتبارش را از دست می‌دهد.", "Your plan expires today.");

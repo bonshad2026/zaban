@@ -12,7 +12,7 @@ def new_id() -> str:
 
 
 def utcnow() -> datetime:
-    # Stored as naive UTC so SQLite and PostgreSQL behave the same way.
+    # Stored as naive UTC.
     return datetime.now(UTC).replace(tzinfo=None)
 
 
@@ -23,6 +23,9 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(String(120))
     api_key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     status: Mapped[str] = mapped_column(String(20), default="active")
+    # "customer" for a site that calls the API with its own key. "platform" is the internal account that
+    # every adult who signs up on this website belongs to; it is not a customer and has no token quota.
+    kind: Mapped[str] = mapped_column(String(20), default="customer")
     quota_tokens: Mapped[int] = mapped_column(Integer, default=0)
     used_tokens: Mapped[int] = mapped_column(Integer, default=0)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -61,6 +64,10 @@ class Guardian(Base):
     # A suspended adult cannot sign in, and no page or lesson is open to them until the suspension is lifted.
     suspended: Mapped[bool] = mapped_column(default=False)
     plan_tokens_used: Mapped[int] = mapped_column(Integer, default=0)
+    # Tokens the adult bought separately from a plan. They never expire and are used after the plan's own tokens.
+    extra_tokens_remaining: Mapped[int] = mapped_column(Integer, default=0)
+    # How much of the bought tokens has been used, so the report can show it.
+    extra_tokens_used: Mapped[int] = mapped_column(Integer, default=0)
     # What the adult says they want to learn at sign-up (free text, short).
     goal: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Bumped on logout-everywhere and password reset, so older sign-in cookies stop working.
@@ -87,10 +94,13 @@ class ConsultRequest(Base):
 
 
 class BillingPlan(Base):
-    # A plan an adult buys. Prices are in toman. A plan gives access for a number of days.
+    # A plan an adult buys, or a token package bought separately. Prices are in toman.
+    # A plan gives access for a number of days; a package only adds tokens and never expires.
     __tablename__ = "billing_plans"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    # "plan" for a monthly plan, "topup" for a token package.
+    kind: Mapped[str] = mapped_column(String(20), default="plan")
     name: Mapped[str] = mapped_column(String(80))
     # The name shown when the page is in English. Empty means the Persian name is used.
     name_en: Mapped[str | None] = mapped_column(String(80), nullable=True)
@@ -100,6 +110,21 @@ class BillingPlan(Base):
     # How many tokens (input and output together) the plan allows before it is used up.
     token_allowance: Mapped[int] = mapped_column(Integer, default=1_000_000)
     active: Mapped[bool] = mapped_column(default=True)
+
+
+class PlanReservation(Base):
+    # A plan an adult paid for while another one was still running. It starts when the current period ends,
+    # so the days and tokens of the running period are never lost.
+    __tablename__ = "plan_reservations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    guardian_id: Mapped[str] = mapped_column(ForeignKey("guardians.id"), index=True)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("billing_plans.id"))
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"), nullable=True, index=True)
+    # queued: waiting for the running period to end. activated: it became the running period. cancelled: dropped by hand.
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Payment(Base):

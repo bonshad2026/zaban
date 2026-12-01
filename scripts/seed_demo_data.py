@@ -24,7 +24,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", default="zaban-demo.db")
     parser.add_argument("--database-url", default=None,
-                        help="Use this database instead of a new file, for example the PostgreSQL in Docker.")
+                        help="Use this SQLite database URL instead of a new file.")
     parser.add_argument("--media", required=True, type=Path)
     args = parser.parse_args()
 

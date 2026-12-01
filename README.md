@@ -12,7 +12,7 @@ This project is independent and lives in its own git repository.
    copy .env.example .env
    ```
 
-2. Open `.env` and fill in `SECRET_KEY` and `POSTGRES_PASSWORD` with long random values.
+2. Open `.env` and fill in `SECRET_KEY` with a long random value.
    Generate one with: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
 
 `.env` holds every secret and is never committed to git. The code contains no passwords or keys.
@@ -28,6 +28,8 @@ Then open:
 - http://127.0.0.1:8020 — landing page (Persian / English)
 - http://127.0.0.1:8020/student — student sign-in
 - http://127.0.0.1:8020/login — sign-in (mobile number and password, or an SMS code)
+
+Docker uses SQLite at `/data/zaban/zaban.db` in the persistent `sqlite_data` volume. Avoid `docker compose down -v`, which removes Compose volumes and their data.
 
 To use real Claude replies, enter the API key in the admin panel (AI section). Without a key the app runs in offline mode, which costs nothing.
 
@@ -121,7 +123,7 @@ pip install -e ".[dev]"
 uvicorn zaban.main:app --reload
 ```
 
-Local runs use SQLite (`zaban.db`) unless `DATABASE_URL` is set.
+Local runs use SQLite (`zaban.db`); `DATABASE_URL` can specify a different SQLite file.
 
 ## Tests
 
@@ -164,14 +166,7 @@ The trailing slash in `proxy_pass` is what removes `/zaban`. Without it the app 
 
 ## Changing the database schema
 
-The database tables are created on startup, but existing tables are not changed. After a model change, reset the local database:
-
-```bash
-docker compose down -v
-docker compose up --build
-```
-
-This deletes local data. Do not do it on a production database. Use proper migrations there.
+The database tables are created on startup, and selected added columns are handled by `ADDED_COLUMNS` in `src/zaban/db.py`. Other schema changes require a migration. Back up the database before migrating; do not delete Docker volumes to apply schema changes.
 
 ## Current limits (MVP)
 

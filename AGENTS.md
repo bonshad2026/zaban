@@ -1,10 +1,10 @@
 # Notes for AI coding agents
 
-This file is for any coding agent (Claude, Codex, or others). It states the project rules that are not obvious from the code. Read `README.md` first, then the note for the area you touch.
+This file is for any coding agent (Claude, Codex, or others). It states the project rules that are not obvious from the code. At the beginning of every conversation, read `HANDOFF.md` and `README.md`, then the note for the area you touch.
 
 ## Project
 
-- Python 3.13+ FastAPI app with SQLAlchemy. PostgreSQL in Docker, SQLite for local runs.
+- Python 3.13+ FastAPI app with SQLAlchemy. SQLite is used in all environments.
 - Source is in `src/zaban/`. The public website is static HTML, CSS and JavaScript in `src/zaban/static/`.
 - Notes by topic live in `docs/`. The website header and adult account menu are described in `docs/account-menu.md`.
 - `docs/site-map.md` is the overview of every page, admin menu group, backend module and main table. Read it before changing the site.
@@ -17,12 +17,13 @@ This file is for any coding agent (Claude, Codex, or others). It states the proj
 
 ## Rules
 
+- **Docker and dependencies:** The user runs Docker commands themselves. Prefer existing local images and build cache; do not pull or download images, packages, or dependencies to solve a build problem. Docker builds can still access the network when an image or cached layer is missing, so do not describe a normal build as guaranteed offline. Ask the user to share errors and inspect locally available images when needed.
 - **Static files are baked into the image.** After any change under `src/zaban/static/`, rebuild with `docker compose build app` (not `--no-cache`: the Dockerfile keeps the packages in their own cached layer, so only the project is rebuilt), then `docker compose up -d --force-recreate app`. Check the new text with curl afterwards.
 - **Front end: Bootstrap first.** The pages use Bootstrap 5.3.3 from jsDelivr (`#bsCss` in each page's head). `common.js` swaps the RTL build for the LTR build when the language changes. Use Bootstrap's own classes (`d-flex`, `gap-*`, `btn`, `nav-link`, `dropdown-*`, `order-*`) wherever they exist. Keep custom classes to a minimum. `css/app.css` holds only the site palette (Bootstrap variables are mapped to the theme's `--bg`, `--card`, `--text`, `--accent`, `--border`) and the few things Bootstrap does not cover.
 - **Header and menus.** The header is `partials/header.html`. The order of its items is set by `order-*` rules in `css/app.css`: Persian (sidebar on the right) and English (sidebar on the left) are mirrors. On a phone the menu is one ☰ button beside the profile. The profile menu and the language list open from the side of their button (`data-side`, set in `common.js`), and close on a tap outside. Do not add a second header markup.
 - **Member pages.** Every learner section starts with an accent title inside its first card, the same text as its menu item. A new learner section follows that pattern.
 - **Drop-down lists.** Every `<select>` is drawn with a Bootstrap menu by `common.js`. The native `select` stays in the page and holds the value, so scripts keep reading and setting `select.value`.
-- **Service settings live in the admin panel.** Keys for SMS, payment, AI, token prices and the contact details are stored in the database (`AppSetting`) and set in `/admin`. Nothing reads them from the environment. The environment keeps only the server values: `SECRET_KEY`, `POSTGRES_PASSWORD`, `ENVIRONMENT`, `BASE_URL`, `ADMIN_PASSWORD`, the session lengths, `OTP_TTL_SECONDS`, `ZABAN_PORT` and `CONVERSATION_ALLOWED_ORIGINS`. Missing panel values fall back to the defaults in `services/settings_store.py`. The site address comes from `BASE_URL` only.
+- **Service settings live in the admin panel.** Keys for SMS, payment, AI, token prices and the contact details are stored in the database (`AppSetting`) and set in `/admin`. Nothing reads them from the environment. The environment keeps only the server values: `SECRET_KEY`, `DATABASE_URL`, `ENVIRONMENT`, `BASE_URL`, `ADMIN_PASSWORD`, the session lengths, `OTP_TTL_SECONDS`, `ZABAN_PORT` and `CONVERSATION_ALLOWED_ORIGINS`. Missing panel values fall back to the defaults in `services/settings_store.py`. The site address comes from `BASE_URL` only.
 - **Navigation:** member pages (`/student`, `/plan`, `/learning-info`, `/level`, `/students`, `/payments`, `/requests`, `/referrals`) open inside the shell page `/app`, which keeps the header and the side menu in place. In JavaScript, navigate with `Z.go(path)` (or `Z.go(path, true)` to replace), never with `location.href` or `location.replace`, so a page inside the frame moves the whole window. Member lists live in `MEMBER_PATHS` in `common.js`; add a new member page to that list.
 - **Base path:** the site can run under `BASE_URL` (for example `https://example.com/zaban`). On the server, write links with `with_base()` from `zaban/base.py`, and set cookies with `cookie_path()`. In JavaScript, write addresses with `Z.url()`. Never write a root-relative address (`href="/..."`) that the browser will follow without the base path.
 - **Cache version:** the pages load `app.css`, `common.js` and the other scripts with `?v=N`. After a change to any of them, bump N in the pages that load them, or browsers keep the old file.
@@ -42,6 +43,7 @@ This file is for any coding agent (Claude, Codex, or others). It states the proj
 | Conversation partner (modes, learner profile, level policy, output contract, teacher notebook, build plan) | `docs/conversation-partner.md` v0.7 (design v0.7, built in phases 0 to 7; status per phase in section 15, open checks in section 15.11), sample prompts in `docs/prompt-example.html`. Test plan for a tester: `docs/po-test-plan.md` |
 | Database columns added after first release | `ADDED_COLUMNS` in `src/zaban/db.py` |
 | Service settings (SMS, payment, AI, prices, contact) | `src/zaban/services/settings_store.py`, admin panel `static/admin.html` and `static/js/admin.js`, endpoints in `src/zaban/admin_ops.py` |
+| Sign-up, monthly plan, plan reservation, token top-up and usage reports | `docs/registration-plan-and-topup.md` (readable copy: `docs/registration-plan-and-topup.html`), `src/zaban/services/payments.py`, `src/zaban/services/tenants.py`, `src/zaban/billing.py` |
 | Deployment and server variables | `docs/deployment.md` |
 | Header, profile menu, language and theme | `static/partials/header.html`, `static/css/app.css` (end of file), `static/js/common.js` (`initSiteHeader`, `initLang`, `initTheme`) |
 | Port usage on this computer | `docs/ports.md` |

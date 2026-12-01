@@ -17,7 +17,7 @@ from zaban.billing import router as billing_router
 from zaban.config import settings
 from zaban.conversation import models as conversation_models  # noqa: F401  (registers the conversation tables)
 from zaban.conversation.api import router as conversation_router
-from zaban.db import Base, SessionLocal, add_missing_columns, allow_lessons_without_text, engine
+from zaban.db import Base, SessionLocal, add_missing_columns, engine
 from zaban.reports import router as reports_router
 from zaban.seed import ensure_default_plan, seed_demo_accounts, seed_demo_plans, seed_demo_tenant
 from zaban.placement_web import router as placement_router
@@ -46,7 +46,6 @@ async def lifespan(_: FastAPI):
         raise RuntimeError("SECRET_KEY must be set in production")
     Base.metadata.create_all(engine)
     add_missing_columns()
-    allow_lessons_without_text()
     with SessionLocal() as db:
         seed_curriculum(db)
         ensure_topic_positions(db)

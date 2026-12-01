@@ -7,8 +7,20 @@ from sqlalchemy.orm import Session as DBSession
 
 from zaban.config import settings
 from zaban.db import get_db
-from zaban.models import BillingPlan, Payment, utcnow
-from zaban.services.payments import confirm_payment, get_gateway, has_active_plan, mark_failed, mark_paid
+from zaban.models import BillingPlan, Payment, PlanReservation, utcnow
+from zaban.services.payments import (
+    activate_due_reservations,
+    confirm_payment,
+    extra_tokens_left,
+    get_gateway,
+    has_active_plan,
+    mark_failed,
+    mark_paid,
+    period_is_open,
+    plan_tokens_left,
+    queued_plan_count,
+    tokens_left,
+)
 from zaban.base import with_base
 from zaban.services.settings_store import DEFAULT_PAYMENT_PROVIDER, PAYMENT_PROVIDER_KEY, ZARINPAL_MERCHANT_KEY, get_setting
 from zaban.web import _guardian_from_cookie
@@ -29,6 +41,7 @@ class FakeConfirm(BaseModel):
 def _plan_out(plan: BillingPlan) -> dict:
     return {
         "id": plan.id,
+        "kind": plan.kind,
         "name": plan.name,
         "description": plan.description,
         "price_toman": plan.price_toman,
@@ -40,6 +53,7 @@ def _plan_out(plan: BillingPlan) -> dict:
 def _payment_out(payment: Payment, plan: BillingPlan | None) -> dict:
     return {
         "id": payment.id,
+        "kind": plan.kind if plan else "plan",
         "plan_name": plan.name if plan else "",
         "amount_toman": payment.amount_toman,
         "status": payment.status,
@@ -51,14 +65,34 @@ def _payment_out(payment: Payment, plan: BillingPlan | None) -> dict:
 
 @router.get("/plans")
 def list_plans(db: DBSession = Depends(get_db)) -> list[dict]:
-    plans = db.query(BillingPlan).filter(BillingPlan.active.is_(True)).order_by(BillingPlan.price_toman).all()
+    # Only monthly plans. Token packages have their own list, and the two never mix.
+    plans = (
+        db.query(BillingPlan)
+        .filter(BillingPlan.active.is_(True), BillingPlan.kind == "plan")
+        .order_by(BillingPlan.price_toman)
+        .all()
+    )
     return [_plan_out(p) for p in plans]
+
+
+@router.get("/packages")
+def list_packages(db: DBSession = Depends(get_db)) -> list[dict]:
+    # Token packages the adult can buy on top of a plan. They never expire.
+    packages = (
+        db.query(BillingPlan)
+        .filter(BillingPlan.active.is_(True), BillingPlan.kind == "topup")
+        .order_by(BillingPlan.token_allowance)
+        .all()
+    )
+    return [_plan_out(p) for p in packages]
 
 
 @router.get("/plan")
 def current_plan(zaban_student: str | None = Cookie(default=None), db: DBSession = Depends(get_db)) -> dict:
     # The plan the adult is on: its name (from the last confirmed payment), when the paid period began, and when it ends.
     guardian = _guardian_from_cookie(db, zaban_student)
+    # A plan that was paid for while another one was running starts here, the moment its turn comes.
+    activate_due_reservations(db, guardian)
     last = (
         db.query(Payment)
         .filter(Payment.guardian_id == guardian.id, Payment.status == "confirmed")
@@ -66,14 +100,21 @@ def current_plan(zaban_student: str | None = Cookie(default=None), db: DBSession
         .first()
     )
     plan = db.get(BillingPlan, last.plan_id) if last else None
+    if plan is not None and plan.kind != "plan":
+        plan = None
     active = has_active_plan(guardian)
     expires = guardian.plan_expires_at
     days_left = max(0, math.ceil((expires - utcnow()).total_seconds() / 86400)) if active else 0
     started = guardian.plan_started_at or (last.confirmed_at if last else None)
     allowance = guardian.plan_token_allowance or 0
     used = guardian.plan_tokens_used or 0
+    extra_remaining = extra_tokens_left(guardian)
+    extra_used = guardian.extra_tokens_used or 0
+    reserved = queued_plan_count(db, guardian)
     return {
         "has_active_plan": active,
+        # A period can be running while every token is spent; the page needs both facts separately.
+        "period_open": period_is_open(guardian),
         "plan_name": plan.name if plan else None,
         "plan_name_en": (plan.name_en or plan.name) if plan else None,
         "plan_started_at": started.isoformat() if started else None,
@@ -82,6 +123,12 @@ def current_plan(zaban_student: str | None = Cookie(default=None), db: DBSession
         "token_allowance": allowance,
         "tokens_used": used,
         "tokens_percent": min(100, round(used * 100 / allowance)) if allowance else 0,
+        "plan_tokens_left": plan_tokens_left(guardian),
+        "extra_tokens_remaining": extra_remaining,
+        "extra_tokens_used": extra_used,
+        "extra_tokens_total": extra_remaining + extra_used,
+        "tokens_left": tokens_left(guardian),
+        "reserved_plans": reserved,
     }
 
 
@@ -118,16 +165,15 @@ def checkout(
 ) -> dict:
     guardian = _guardian_from_cookie(db, zaban_student)
     plan = db.get(BillingPlan, body.plan_id)
-    if plan is None or not plan.active:
+    if plan is None or not plan.active or plan.kind != "plan":
         raise HTTPException(status_code=404, detail="This plan is not available")
-    # A new plan can be bought only after the current one is finished: its date passed or its tokens are used up.
-    if has_active_plan(guardian):
-        raise HTTPException(status_code=409, detail="Your current plan is not finished yet")
 
     gateway = get_gateway(
         get_setting(db, PAYMENT_PROVIDER_KEY, DEFAULT_PAYMENT_PROVIDER),
         get_setting(db, ZARINPAL_MERCHANT_KEY),
     )
+    # A plan bought while a period is still running is not refused: it waits for the period to end.
+    # Nothing is taken from the running period, and its days and tokens are not lost.
     payment = Payment(
         guardian_id=guardian.id,
         plan_id=plan.id,
@@ -144,7 +190,103 @@ def checkout(
         mark_failed(db, payment, "درگاه پرداخت در دسترس نیست. دوباره تلاش کنید.")
         raise
     db.commit()
+    return {"payment_id": payment.id, "redirect": with_base(redirect), "reserved": period_is_open(guardian)}
+
+
+class TopUpCreate(BaseModel):
+    package_id: str = Field(min_length=1, max_length=32)
+
+
+@router.post("/topup/checkout", status_code=201)
+def topup_checkout(
+    body: TopUpCreate,
+    zaban_student: str | None = Cookie(default=None),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    # Buying tokens separately. The package never expires and is only used after the plan's own tokens.
+    guardian = _guardian_from_cookie(db, zaban_student)
+    package = db.get(BillingPlan, body.package_id)
+    if package is None or not package.active or package.kind != "topup":
+        raise HTTPException(status_code=404, detail="This token package is not available")
+    gateway = get_gateway(
+        get_setting(db, PAYMENT_PROVIDER_KEY, DEFAULT_PAYMENT_PROVIDER),
+        get_setting(db, ZARINPAL_MERCHANT_KEY),
+    )
+    payment = Payment(
+        guardian_id=guardian.id,
+        plan_id=package.id,
+        amount_toman=package.price_toman,
+        gateway=gateway.name,
+        created_at=utcnow(),
+    )
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+    try:
+        redirect = gateway.start(payment)
+    except HTTPException:
+        mark_failed(db, payment, "درگاه پرداخت در دسترس نیست. دوباره تلاش کنید.")
+        raise
+    db.commit()
     return {"payment_id": payment.id, "redirect": with_base(redirect)}
+
+
+@router.get("/usage")
+def my_usage(zaban_student: str | None = Cookie(default=None), db: DBSession = Depends(get_db)) -> dict:
+    # The adult's own token report: what the current period gave, what was spent, and what is left of the
+    # tokens bought separately. Every adult sees only their own numbers.
+    guardian = _guardian_from_cookie(db, zaban_student)
+    activate_due_reservations(db, guardian)
+    allowance = guardian.plan_token_allowance or 0
+    plan_used = guardian.plan_tokens_used or 0
+    extra_remaining = extra_tokens_left(guardian)
+    extra_used = guardian.extra_tokens_used or 0
+    reserved = (
+        db.query(PlanReservation)
+        .filter(PlanReservation.guardian_id == guardian.id, PlanReservation.status == "queued")
+        .order_by(PlanReservation.created_at)
+        .all()
+    )
+    history = []
+    for p in (
+        db.query(Payment)
+        .filter(Payment.guardian_id == guardian.id, Payment.status == "confirmed")
+        .order_by(Payment.confirmed_at.desc())
+        .limit(50)
+        .all()
+    ):
+        plan = db.get(BillingPlan, p.plan_id)
+        history.append(
+            {
+                "id": p.id,
+                "kind": plan.kind if plan else "plan",
+                "name": plan.name if plan else "",
+                "name_en": (plan.name_en or plan.name) if plan else None,
+                "tokens": plan.token_allowance if plan else 0,
+                "days": plan.days if plan else 0,
+                "amount_toman": p.amount_toman,
+                "confirmed_at": p.confirmed_at.isoformat() if p.confirmed_at else None,
+            }
+        )
+    return {
+        "plan": {
+            "allowance": allowance,
+            "used": plan_used,
+            "left": plan_tokens_left(guardian),
+            "started_at": guardian.plan_started_at.isoformat() if guardian.plan_started_at else None,
+            "expires_at": guardian.plan_expires_at.isoformat() if guardian.plan_expires_at else None,
+        },
+        "extra": {"remaining": extra_remaining, "used": extra_used, "total": extra_remaining + extra_used},
+        "reserved_plans": [
+            {
+                "id": r.id,
+                "plan_name": (db.get(BillingPlan, r.plan_id).name if db.get(BillingPlan, r.plan_id) else ""),
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in reserved
+        ],
+        "history": history,
+    }
 
 
 @router.get("/zarinpal/callback")

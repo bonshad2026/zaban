@@ -492,6 +492,7 @@ def my_payments(zaban_student: str | None = Cookie(default=None), db: DBSession 
         out.append(
             {
                 "id": p.id,
+                "kind": plan.kind if plan else "plan",
                 "plan_name": plan.name if plan else "",
                 "plan_name_en": plan.name_en if plan else None,
                 "amount_toman": p.amount_toman,

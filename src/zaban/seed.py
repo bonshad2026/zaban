@@ -24,10 +24,11 @@ DEFAULT_PLAN_TOKENS = 1_000_000
 
 
 def ensure_default_plan(db: Session) -> None:
-    """Create the monthly plan once. While it is the only plan, every other plan is switched off."""
-    plan = db.query(BillingPlan).filter(BillingPlan.name == DEFAULT_PLAN_NAME).first()
+    """Create the monthly plan once. While it is the only plan, every other monthly plan is switched off."""
+    plan = db.query(BillingPlan).filter(BillingPlan.name == DEFAULT_PLAN_NAME, BillingPlan.kind == "plan").first()
     if plan is None:
         plan = BillingPlan(
+            kind="plan",
             name=DEFAULT_PLAN_NAME,
             name_en="Monthly plan",
             description="اعتبار یک ماهه با سقف توکن مشخص",
@@ -37,7 +38,8 @@ def ensure_default_plan(db: Session) -> None:
         )
         db.add(plan)
         db.flush()
-        db.query(BillingPlan).filter(BillingPlan.id != plan.id).update({"active": False})
+        # Only monthly plans. A token package the administrator added is not a plan, so it stays as it is.
+        db.query(BillingPlan).filter(BillingPlan.id != plan.id, BillingPlan.kind == "plan").update({"active": False})
         db.commit()
 
 
@@ -46,7 +48,7 @@ def seed_demo_plans(db: Session) -> None:
     if db.query(BillingPlan).first() is not None:
         return
     for name, description, price, days, tokens in DEMO_PLANS:
-        db.add(BillingPlan(name=name, name_en=DEMO_PLAN_NAMES_EN.get(name), description=description, price_toman=price, days=days, token_allowance=tokens))
+        db.add(BillingPlan(kind="plan", name=name, name_en=DEMO_PLAN_NAMES_EN.get(name), description=description, price_toman=price, days=days, token_allowance=tokens))
     db.commit()
 
 

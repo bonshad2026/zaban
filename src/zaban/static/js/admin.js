@@ -79,6 +79,7 @@
     adults: loadAdults,
     payments: loadPayments,
     plans: loadPlans,
+    packages: loadPackages,
     global: loadGlobalPrompt,
     voices: loadVoices,
     curriculum: loadCurriculum,
@@ -86,7 +87,7 @@
 
   function openTab(name) {
     document.querySelectorAll(".admin-tabs .tab").forEach((t) => t.classList.toggle("is-active", t.dataset.tab === name));
-    ["overview", "consults", "cooperations", "helpcontent", "settings", "connections", "ai", "payment", "sessions", "selftest", "placementbank", "adults", "payments", "plans", "curriculum", "global", "voices", "partner", "partnerrules", "partnerpolicy", "partnercontent"]
+    ["overview", "consults", "cooperations", "helpcontent", "settings", "connections", "ai", "payment", "sessions", "selftest", "placementbank", "adults", "payments", "plans", "packages", "curriculum", "global", "voices", "partner", "partnerrules", "partnerpolicy", "partnercontent"]
       .forEach((n) => show(`tab-${n}`, n === name));
     return run(loaders[name]);
   }
@@ -766,7 +767,7 @@
   async function loadAdults() {
     const rows = await Z.request("GET", `${API}/adults`);
     // Plans are extended only when a payment is confirmed in the payments tab, never by hand here.
-    fill($("adultTable"), ["ثبت‌نام", "نام", "شماره", "هدف", "نوع پلن", "اعتبار پلن تا", "وضعیت", "عملیات"],
+    fill($("adultTable"), ["ثبت‌نام", "نام", "شماره", "هدف", "نوع پلن", "اعتبار پلن تا", "توکن پلن (مصرف از سقف)", "توکن پلن (مانده)", "شارژ توکن (مانده)", "وضعیت", "عملیات"],
       rows.map((a) => [
         Z.fmtDate(a.created_at),
         a.name,
@@ -774,6 +775,9 @@
         a.goal,
         a.plan_name || "—",
         a.plan_expires_at && new Date(a.plan_expires_at) > new Date() ? Z.fmtDate(a.plan_expires_at) : "بدون پلن فعال",
+        `${Number(a.plan_tokens_used || 0).toLocaleString("fa-IR")} از ${Number(a.plan_token_allowance || 0).toLocaleString("fa-IR")}`,
+        Number(a.plan_tokens_left || 0).toLocaleString("fa-IR"),
+        Number(a.extra_tokens_remaining || 0).toLocaleString("fa-IR"),
         a.suspended ? "تعلیق" : "فعال",
         button(a.suspended ? "فعال کردن" : "تعلیق کردن", () => setSuspension(a.id, !a.suspended)),
       ]));
@@ -908,6 +912,82 @@
       await loadPlans();
     } catch (err) {
       Z.showError($("planFormError"), err.message);
+    }
+  }
+
+  // ----- Token packages: bought on top of a plan, and never expiring -----
+
+  let editingPackageId = null;
+
+  async function loadPackages() {
+    const rows = await Z.request("GET", `${API}/token-packages`);
+    fill($("packageTable"), ["بسته", "قیمت (تومان)", "تعداد توکن", "وضعیت", "عملیات"],
+      rows.map((p) => {
+        const status = Z.el("span", `status-badge ${p.active ? "" : "is-off"}`, p.active ? "فعال" : "غیرفعال");
+        const toggle = button(p.active ? "غیرفعال کردن" : "فعال کردن", () => setPackageActive(p.id, !p.active));
+        return [
+          p.name,
+          p.price_toman.toLocaleString("fa-IR"),
+          p.tokens.toLocaleString("fa-IR"),
+          status,
+          actions(
+            toggle,
+            iconButton(ICON_EDIT, "ویرایش بسته", () => openPackageDialog(p)),
+            iconButton(ICON_TRASH, "حذف بسته", () => removePackage(p), true),
+          ),
+        ];
+      }));
+  }
+
+  function setPackageActive(id, active) {
+    return run(async () => {
+      await Z.request("POST", `${API}/token-packages/${id}/active`, { active });
+      await loadPackages();
+    });
+  }
+
+  function removePackage(pack) {
+    return run(async () => {
+      if (!confirm(`بسته‌ی «${pack.name}» حذف شود؟ اگر پرداختی با آن ثبت شده باشد، حذف نمی‌شود.`)) return;
+      await Z.request("DELETE", `${API}/token-packages/${pack.id}`);
+      $("packageNotice").hidden = false;
+      $("packageNotice").textContent = "بسته حذف شد.";
+      await loadPackages();
+    });
+  }
+
+  // One dialog for adding and editing. editingPackageId is null when adding.
+  function openPackageDialog(pack) {
+    editingPackageId = pack ? pack.id : null;
+    $("packageDialogTitle").textContent = pack ? "ویرایش بسته‌ی توکن" : "افزودن بسته‌ی توکن";
+    $("packageName").value = pack ? pack.name : "";
+    $("packageNameEn").value = pack ? pack.name_en || "" : "";
+    $("packagePrice").value = pack ? pack.price_toman : "";
+    $("packageTokens").value = pack ? pack.tokens : 1000000;
+    $("packageDescription").value = pack ? pack.description || "" : "";
+    Z.showError($("packageFormError"), "");
+    $("packageDialog").showModal();
+  }
+
+  async function savePackage(event) {
+    event.preventDefault();
+    Z.showError($("packageFormError"), "");
+    const body = {
+      name: $("packageName").value.trim(),
+      name_en: $("packageNameEn").value.trim(),
+      price_toman: Number($("packagePrice").value),
+      tokens: Number($("packageTokens").value),
+      description: $("packageDescription").value.trim(),
+    };
+    try {
+      if (editingPackageId) await Z.request("POST", `${API}/token-packages/${editingPackageId}/update`, body);
+      else await Z.request("POST", `${API}/token-packages`, body);
+      $("packageDialog").close();
+      $("packageNotice").hidden = false;
+      $("packageNotice").textContent = editingPackageId ? "بسته ذخیره شد." : "بسته اضافه شد.";
+      await loadPackages();
+    } catch (err) {
+      Z.showError($("packageFormError"), err.message);
     }
   }
 
@@ -1801,6 +1881,9 @@
     $("planForm").addEventListener("submit", savePlan);
     $("planAddOpen").addEventListener("click", () => openPlanDialog(null));
     $("planClose").addEventListener("click", () => $("planDialog").close());
+    $("packageForm").addEventListener("submit", savePackage);
+    $("packageAddOpen").addEventListener("click", () => openPackageDialog(null));
+    $("packageClose").addEventListener("click", () => $("packageDialog").close());
     $("bankForm").addEventListener("submit", saveBank);
     $("bankReset").addEventListener("click", resetBank);
     $("sesAll").addEventListener("change", () => {

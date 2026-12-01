@@ -35,7 +35,12 @@ from zaban.services.learner_details import save_details
 from zaban.services.curriculum import choose_topic, record_lesson_topic
 from zaban.services.learner import set_learner_profile
 from zaban.services.metering import ensure_quota, record_usage
-from zaban.services.payments import charge_plan_tokens, has_active_plan, require_plan
+from zaban.services.payments import (
+    activate_due_reservations,
+    charge_plan_tokens,
+    has_active_plan,
+    require_plan,
+)
 from zaban.services.sessions import finish_session
 from zaban.services.passwords import hash_password
 from zaban.services.progress import build_milestones
@@ -57,7 +62,10 @@ def _require_student_plan(db: DBSession, student: Student) -> None:
     # Adults who learn for themself need their own plan. Students created through a customer's API key are billed to that customer.
     owner_id = student.self_owner_id
     if owner_id:
-        require_plan(db.get(Guardian, owner_id))
+        owner = db.get(Guardian, owner_id)
+        # A plan that was booked for this moment starts before the check, so a renewal is not missed by a minute.
+        activate_due_reservations(db, owner)
+        require_plan(owner)
 
 
 def _require_complete_profile(db: DBSession, student: Student) -> None:
@@ -454,6 +462,7 @@ def send_message(
     # The adult who pays for this learner must still have a plan with tokens left. If not, the lesson closes here.
     owner_id = student.self_owner_id
     owner = db.get(Guardian, owner_id) if owner_id else None
+    activate_due_reservations(db, owner)
     if owner is not None and (not has_active_plan(owner) or reserve_reached(db, owner)):
         finish_session(session, now)
         db.commit()
@@ -706,6 +715,7 @@ def continue_lesson(session_id: str, auth: Auth = Depends(get_auth), db: DBSessi
         raise HTTPException(status_code=409, detail="This lesson cannot continue")
     student = db.get(Student, session.student_id)
     owner = db.get(Guardian, student.self_owner_id) if student.self_owner_id else None
+    activate_due_reservations(db, owner)
     if owner is not None:
         require_plan(owner)
     session.status = "active"

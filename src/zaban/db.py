@@ -1,12 +1,14 @@
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from zaban.config import settings
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=connect_args, pool_pre_ping=True)
+if make_url(settings.database_url).get_backend_name() != "sqlite":
+    raise ValueError("DATABASE_URL must use SQLite")
+engine = create_engine(settings.database_url, connect_args={"check_same_thread": False}, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 # Columns added after a table was first created. create_all does not add columns to an existing table.
@@ -65,6 +67,10 @@ ADDED_COLUMNS = [
     ("self_tests", "eval_coherence", "VARCHAR(4)"),
     ("self_tests", "partner_status", "VARCHAR(12) NOT NULL DEFAULT ''"),
     ("self_tests", "partner_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("tenants", "kind", "VARCHAR(20) NOT NULL DEFAULT 'customer'"),
+    ("billing_plans", "kind", "VARCHAR(20) NOT NULL DEFAULT 'plan'"),
+    ("guardians", "extra_tokens_remaining", "INTEGER NOT NULL DEFAULT 0"),
+    ("guardians", "extra_tokens_used", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 # The five speaking criteria start from the speaking level the learner chose before the first lesson.
@@ -73,16 +79,6 @@ SPEAKING_CRITERIA = ["level_range", "level_accuracy", "level_fluency", "level_in
 
 class Base(DeclarativeBase):
     pass
-
-
-def allow_lessons_without_text() -> None:
-    # A lesson on a topic with no written text has no variant. Databases made before that have the column as NOT NULL.
-    if engine.dialect.name != "postgresql" or not inspect(engine).has_table("lesson_topics"):
-        return
-    column = next(c for c in inspect(engine).get_columns("lesson_topics") if c["name"] == "variant_id")
-    if not column["nullable"]:
-        with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE lesson_topics ALTER COLUMN variant_id DROP NOT NULL"))
 
 
 def add_missing_columns() -> None:

@@ -59,7 +59,7 @@ def test_admin_sees_consult_requests_and_updates_their_status(client):
     assert updated["status"] == "contacted"
 
 
-def test_a_paid_plan_starts_at_once_and_the_admin_can_still_decide_a_pending_payment(client):
+def test_a_paid_plan_starts_at_once_and_the_next_one_is_booked(client):
     phone = "09121230091"
     adult = TestClient(app)
     adult.post("/v1/web/user/otp/request", json={"phone": phone, "purpose": "signup"})
@@ -74,13 +74,14 @@ def test_a_paid_plan_starts_at_once_and_the_admin_can_still_decide_a_pending_pay
     adult.post("/v1/web/billing/fake/confirm", json={"payment_id": paid["payment_id"], "ok": True})
     assert adult.get("/v1/web/me").json()["has_active_plan"] is True
 
-    # A payment that is still waiting for a decision can be settled by the administrator.
+    # A plan bought while the running period still has days is booked for the period after it, not refused.
     second = adult.post("/v1/web/billing/checkout", json={"plan_id": plans[0]["id"]})
-    assert second.status_code == 409
+    assert second.status_code == 201 and second.json()["reserved"] is True
 
     with SessionLocal() as db:
         guardian = db.query(Guardian).filter(Guardian.phone == phone).one()
         remaining = guardian.plan_expires_at - utcnow()
+    # The running period keeps its own end date, so nothing bought early shortens it.
     assert abs(remaining - timedelta(days=plans[0]["days"])) < timedelta(minutes=5)
 
 
@@ -95,3 +96,30 @@ def test_admin_can_add_and_switch_off_a_plan(client):
     assert admin.post(f"/v1/admin/api/plans/{plan_id}/active", json={"active": False}).status_code == 200
     public = client.get("/v1/web/billing/plans").json()
     assert all(p["id"] != plan_id for p in public)
+
+
+def test_admin_sets_the_price_and_tokens_of_a_token_package(client):
+    admin = TestClient(app)
+    _admin(admin)
+    created = admin.post(
+        "/v1/admin/api/token-packages",
+        json={"name": "بسته‌ی یک میلیون", "description": "", "price_toman": 300000, "tokens": 1_000_000},
+    )
+    assert created.status_code == 201, created.text
+    package_id = created.json()["id"]
+
+    # The administrator sets both the price and the number of tokens, and can change them later.
+    assert admin.post(
+        f"/v1/admin/api/token-packages/{package_id}/update", json={"price_toman": 250000, "tokens": 1_200_000}
+    ).status_code == 200
+    row = next(p for p in admin.get("/v1/admin/api/token-packages").json() if p["id"] == package_id)
+    assert row["price_toman"] == 250000 and row["tokens"] == 1_200_000
+
+    # A package is not a monthly plan: it never appears in the plan list, and the reverse is true too.
+    assert package_id not in [p["id"] for p in admin.get("/v1/admin/api/plans").json()]
+    assert row["id"] not in [p["id"] for p in client.get("/v1/web/billing/plans").json()]
+
+    # Switching it off takes it off the sale page without touching the payments already made for it.
+    assert admin.post(f"/v1/admin/api/token-packages/{package_id}/active", json={"active": False}).status_code == 200
+    assert package_id not in [p["id"] for p in client.get("/v1/web/billing/packages").json()]
+    assert admin.delete(f"/v1/admin/api/token-packages/{package_id}").status_code == 200

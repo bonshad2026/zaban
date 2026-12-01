@@ -203,7 +203,8 @@ def test_short_lesson_gets_no_evaluation(client, monkeypatch):
 # ---- token budget (section 13.7) ----
 
 def _owner(**fields):
-    base = {"plan_token_allowance": 1000, "plan_tokens_used": 0, "plan_expires_at": None}
+    # The same fields the plan warning reads, including the tokens the adult bought separately.
+    base = {"plan_token_allowance": 1000, "plan_tokens_used": 0, "plan_expires_at": None, "extra_tokens_remaining": 0, "extra_tokens_used": 0}
     base.update(fields)
     return SimpleNamespace(**base)
 

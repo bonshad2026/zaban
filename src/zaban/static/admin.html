@@ -127,6 +127,7 @@
           <button type="button" class="admin-group-title" aria-expanded="true">مالی</button>
           <button type="button" class="tab" data-tab="payments">پرداخت‌ها</button>
           <button type="button" class="tab" data-tab="plans">پلن‌ها</button>
+          <button type="button" class="tab" data-tab="packages">شارژ توکن</button>
         </div>
         <div class="admin-group">
           <button type="button" class="admin-group-title" aria-expanded="true">آموزش</button>
@@ -229,7 +230,7 @@
         </form>
         <div class="table-box"><table class="admin-table" id="helpTable"></table></div>
 
-        <h3 style="margin-top:20px">گروه‌های برچسب</h3>
+        <h3 class="mt-4">گروه‌های برچسب</h3>
         <p class="muted">گروه‌ها و برچسب‌ها را هر وقت بخواهید تغییر دهید. دانش‌آموز با همین برچسب‌ها فیلتر می‌کند. تغییر یک برچسب روی همه‌ی محتواهای دارای آن اثر می‌گذارد.</p>
         <form id="facetForm" class="row">
           <div><label for="facetName">نام گروه (مثلاً علایق)</label><input id="facetName" maxlength="60" required></div>
@@ -414,7 +415,7 @@
         <p class="notice" id="bankNotice" hidden></p>
         <p class="error" id="bankError" hidden></p>
         <div class="table-box"><table class="admin-table" id="bankTable"></table></div>
-        <h3 style="margin-top:20px" id="bankFormTitle">افزودن سؤال</h3>
+        <h3 class="mt-4" id="bankFormTitle">افزودن سؤال</h3>
         <form id="bankForm" class="row">
           <input type="hidden" id="bankId">
           <div><label for="bankSkill">مهارت</label><select id="bankSkill"><option value="reading">خواندن</option><option value="grammar">دستور و واژگان</option><option value="listening">شنیداری</option></select></div>
@@ -445,6 +446,7 @@
           <h2>پلن‌ها</h2>
           <button type="button" id="planAddOpen" class="icon-add" aria-label="افزودن پلن" title="افزودن پلن">+ افزودن پلن</button>
         </div>
+        <p class="muted">قیمت و سقف توکن هر پلن را همین‌جا تعیین می‌کنید. هر پلن از لحظه‌ی شروع، برای مدت تعیین‌شده‌اش کار می‌کند و توکن مصرف‌نشده‌ی آن به دوره‌ی بعد منتقل نمی‌شود. خرید تازه در میانه‌ی دوره‌ی فعال، به‌صورت رزرو ثبت می‌شود و از پایان همان دوره شروع می‌شود.</p>
         <p class="notice" id="planNotice" hidden></p>
         <div class="table-box"><table class="admin-table" id="planTable"></table></div>
       </section>
@@ -465,6 +467,35 @@
           <div class="dialog-actions">
             <button type="button" class="ghost" id="planClose">انصراف</button>
             <button type="submit" id="planSave">ذخیره</button>
+          </div>
+        </form>
+      </dialog>
+
+      <section class="card" id="tab-packages" hidden>
+        <div class="section-head">
+          <h2>شارژ توکن</h2>
+          <button type="button" id="packageAddOpen" class="icon-add" aria-label="افزودن بسته" title="افزودن بسته">+ افزودن بسته</button>
+        </div>
+        <p class="muted">بسته‌های توکنی که کاربر می‌تواند جدا از پلن ماهانه بخرد. این توکن‌ها منقضی نمی‌شوند و فقط وقتی مصرف می‌شوند که توکن پلن همان دوره تمام شده باشد.</p>
+        <p class="notice" id="packageNotice" hidden></p>
+        <div class="table-box"><table class="admin-table" id="packageTable"></table></div>
+      </section>
+
+      <dialog id="packageDialog" class="account-dialog" aria-labelledby="packageDialogTitle">
+        <h2 id="packageDialogTitle">افزودن بسته‌ی توکن</h2>
+        <form id="packageForm">
+          <div class="plan-grid">
+            <div><label for="packageName">نام بسته</label><input id="packageName" required maxlength="80"></div>
+            <div><label for="packageNameEn">نام انگلیسی بسته</label><input id="packageNameEn" maxlength="80" class="ltr-field"></div>
+            <div><label for="packagePrice">قیمت (تومان)</label><input id="packagePrice" type="number" min="0" required></div>
+            <div><label for="packageTokens">تعداد توکن</label><input id="packageTokens" type="number" min="1000" required></div>
+          </div>
+          <label for="packageDescription">توضیح بسته</label>
+          <textarea id="packageDescription" rows="2" maxlength="300"></textarea>
+          <p class="error" id="packageFormError" hidden></p>
+          <div class="dialog-actions">
+            <button type="button" class="ghost" id="packageClose">انصراف</button>
+            <button type="submit" id="packageSave">ذخیره</button>
           </div>
         </form>
       </dialog>
@@ -636,7 +667,7 @@
     </div>
   </dialog>
 
-  <script src="/static/js/common.js"></script>
+  <script src="/static/js/common.js?v=29"></script>
   <script src="/static/js/admin-i18n.js"></script>
   <script src="/static/js/admin.js?v=1"></script>
 </body>

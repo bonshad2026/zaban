@@ -1,6 +1,21 @@
-# Handoff: Zaban staging deployment
+# Handoff: Zaban staging deployment and the plan/token rework
 
-Date: 2026-12-01
+## Rules for every conversation
+
+- Read this `HANDOFF.md` at the beginning of every conversation, along with `README.md` and the relevant project notes.
+- The user runs Docker commands. Use existing local images and build cache; do not pull or download images, packages, or dependencies to resolve build problems. A normal Docker build can still contact the network if an image or layer is missing, so never promise that it is offline without an enforced network restriction. Inspect local images and ask the user to share any build error.
+- For future builds, prefer locally available Docker images, cached build layers, and cached packages or dependencies. Do not suggest downloading or updating any of them when a usable local copy exists. If a required item is missing from the local cache, explain what is missing and ask the user before any download; the earlier approval to download `python:3.13-slim` was only for that specific image. The user runs the commands. Do not claim a build is offline merely because `--pull=false` was used: package installation can still access the network.
+- The user normally runs tests, Docker commands, and other time-consuming commands that are easier for them to run. Give them the appropriate command and wait for the result. Run such a command yourself only when the user explicitly asks you to perform that particular action; that permission applies once to the requested action and does not change the default for later commands.
+
+## Local Docker database update (2026-12-01)
+
+- The user migrated the development data into SQLite and restarted the app. The migration reported matching table counts and passed SQLite integrity and foreign-key checks; after startup, the app reported SQLite integrity `ok`, 5 students and 13 payments.
+- The owner requires SQLite only in development and production. Compose uses `/data/zaban/zaban.db` in the persistent `sqlite_data` volume; the application rejects non-SQLite database URLs. Older handoff notes about other local databases and the Docker build blockage are historical.
+- The owner authorized removal of the old database service and its backups. The user runs Docker cleanup commands; do not assume containers, volumes, or images have been removed until they confirm.
+- The user confirmed removal of `zaban-db-1` and `zaban_pgdata`. The shared `postgres:16-alpine` image remains because other projects use it. The local dump was removed. The user ran the full test suite (324 passed), rebuilt the app image, recreated the container, and verified SQLite integrity `ok`, 5 students and 13 payments.
+- The user authorized and successfully pulled `python:3.13-slim`, built `zaban-app`, and recreated the app before this SQLite configuration change. The earlier Docker build blockage described below is historical.
+
+Date: 2026-12-01 (updated after the plan, token top-up and sign-up work)
 
 ## User preferences
 
@@ -32,4 +47,115 @@ Date: 2026-12-01
 
 ## Reminder
 
-This file is a local handoff, not automatic persistent memory. The user should ask the next conversation to read `HANDOFF.md`. Do not commit this file unless explicitly requested.
+This file is a shared handoff, not automatic persistent memory. Read it at the beginning of each conversation and update it when the project state changes. Never include secrets.
+
+---
+
+# Part 2: sign-up, monthly plan, plan reservation and token top-up
+
+The branch and deployment status in this historical section describe the earlier work session; use Git to check the current status.
+
+## What the user asked for, in order
+
+1. Say whether the `main` and `develop` branches are in sync, locally and on the remote.
+2. Create a new branch from `main` and do the work there.
+3. Make the architecture correct, and remove raw HTML/CSS in favour of Bootstrap.
+4. Explain why sign-up insisted on an existing customer, and fix that logic.
+5. Give every customer their own token budget, with no mixing between customers.
+6. Do all of the agreed changes, then update this handoff, then write a document (MD + HTML) about the sign-up, plan and top-up flow.
+
+## Branch and git state
+
+- Branch: `feature/zaban-work-2026-12-01-2`, created from `main`. `main` and `develop` were both at `b36318d` locally and on the remote when this was written.
+- Everything is uncommitted. Nothing was committed, pushed, tagged or deployed. The user has not authorized any of those.
+- `devops-stage-local/` is a separate repository and must stay out of the Zaban repository.
+- Use `git status` and `git diff` before continuing; the user works in the same tree.
+
+## Agreed business rules (final)
+
+These are the rules the user confirmed. They are implemented; do not change them without asking.
+
+1. Every customer is one adult who learns for themself. No organizational or multi-seat buying.
+2. Sign-up must not depend on any customer existing.
+3. The administrator sets the price and the token count of each monthly plan in the panel.
+4. A plan period lasts exactly the plan's own number of days from the moment it is activated (default 30).
+5. Unused plan tokens expire at the end of the period. Nothing carries over.
+6. Buying a plan while a period is running is allowed. It is stored as a reservation and starts the moment the running period ends. No early activation.
+7. Token top-ups: the administrator defines packages (tokens and price). These never expire and are spent only after the plan's own tokens.
+8. Consumption order: plan tokens first, then top-up tokens.
+9. Both the adult and the administrator see plan tokens (used and left) and top-up tokens (used and remaining), separately for each customer.
+10. Open item: whether an adult with only top-up tokens and no running period may use the service. Today `require_plan` requires an open period, so the answer is no. Ask the user before changing this.
+
+## What changed in the code
+
+- `src/zaban/models.py`: `Tenant.kind` (`customer`/`platform`), `BillingPlan.kind` (`plan`/`topup`), new `PlanReservation`, and `Guardian.extra_tokens_remaining` / `extra_tokens_used`.
+- `src/zaban/db.py`: the four new columns in `ADDED_COLUMNS`, so an existing database picks them up.
+- `src/zaban/services/tenants.py` (new): `platform_tenant()` creates the website's own account once; `is_platform()`.
+- `src/zaban/services/payments.py`: `period_is_open`, `plan_tokens_left`, `extra_tokens_left`, `tokens_left`, `has_active_plan`, `start_plan`, `activate_due_reservations`, `queued_plan_count`, `confirm_payment`, `charge_plan_tokens`, `require_plan`.
+- `src/zaban/web.py`: sign-up uses `platform_tenant()`; the "service is not ready" 503 is gone; `plan-status` and `me` report the new numbers.
+- `src/zaban/billing.py`: `GET /packages`, `POST /topup/checkout`, `GET /usage`; `checkout` now books a reservation instead of answering 409; `current_plan` reports `period_open`, both token balances and the reservation count.
+- `src/zaban/admin.py`: `kind` filters on plans, the `/token-packages` endpoints, and the per-adult token columns.
+- `src/zaban/seed.py`: the default plan and the demo plans are created as `kind="plan"`; the "switch off every other plan" step no longer touches token packages.
+- `activate_due_reservations` is called before every plan check: `api.py`, `conversation/api.py`, `reports.py`, `web.py`, `billing.py`.
+- `src/zaban/services/metering.py`: the platform account has no quota of its own.
+- `src/zaban/services/partner_budget.py`: the budget and the warnings count plan tokens plus bought tokens.
+- Front end: `plan.html` and `plan.js` (plan cards, package cards, reservation hint, separate token rows), `admin.html` and `admin.js` (the "شارژ توکن" tab and its dialog, token columns in the adults table), `student.js` (the used-up message mentions top-up), `common.js` (new `ERROR_TEXT` entries for the token package and used-up tokens).
+- Cache versions were bumped: `common.js?v=29` on every page, `plan.js?v=2`, `student.js?v=19`, `app.css?v=53` on the plan page.
+- Earlier Bootstrap cleanup on the same branch: `mt-4` in `admin.html`, `text-nowrap` in `landing.html`.
+
+## Documentation written for the user
+
+- `docs/registration-plan-and-topup.md` and `docs/registration-plan-and-topup.html` describe the sign-up, plan, reservation, top-up, usage report and payment flow, plus the open question in rule 10.
+- `docs/site-map.md` now lists the `packages` admin tab.
+- `AGENTS.md` points to the new document.
+
+## Tests
+
+- `pytest` passes in full: 324 tests.
+- `tests/test_plan_page.py` was rewritten for the new rules: reservation instead of 409, reservation activation at the period end, top-up spending order, expiry of plan tokens only, platform-tenant sign-up, and two adults never sharing numbers.
+- `tests/test_public_admin.py` covers the admin token-package endpoints and the booked-next-plan behaviour.
+- `tests/test_partner_phase2.py`, `tests/test_full_scope.py` and `tests/test_dev_pay_base_path.py` were adjusted for the new fields, the new booking behaviour and the versioned script address.
+
+## What is still open
+
+1. Four questions were put to the user and are still unanswered; see Part 3.
+2. Static files are baked into the Docker image. The previously blocked local rebuild succeeded; see the current status above.
+3. Check current Git and deployment status before any further release.
+
+---
+
+# Part 3: historical notes from the previous conversation
+
+## Branch
+
+`feature/zaban-work-2026-12-01-2`, created from `main` (`b36318d`). Everything is uncommitted and unstaged. `devops-stage-local/` is a separate repository and must stay untracked.
+
+## How the user wants to work from here (persist these)
+
+- The user runs the Docker commands themselves. Do not run `docker build`, `docker compose build`, `docker pull` or any other Docker command unless they ask for it.
+- Never pull or download images, packages or dependencies to solve a build problem. The user has the images locally and wants the build to use what is already on this computer. Keep internet use to a minimum in every task.
+- The user runs the tests themselves. Give the command; do not run the suite unless asked.
+- Do not `git push` unless the user explicitly says so. The same goes for commit, tag, merge and deploy.
+
+## Previous Docker rebuild blockage (resolved)
+
+- `docker compose build app` fails while resolving the base image:
+  `failed to resolve source metadata for docker.io/library/python:3.13-slim ... 403 Forbidden`.
+- `docker compose up -d --force-recreate app` still starts the old image, so `http://127.0.0.1:8020/plan` does not contain the new markup yet (the check for `packageList` returns `False`).
+- Local image store at the time of writing: `zaban-app:latest` (203 MB) plus many dangling `<none>` images, `postgres:16-alpine`, `node:22-alpine` and others, but **no image tagged `python:3.13-slim`**. BuildKit therefore has no local metadata for that tag and reaches out to the registry.
+- The fix that avoids the network: find the local Python 3.13 base among the dangling images (or reuse the parent of `zaban-app:latest`) and give it the tag the Dockerfile asks for, for example `docker tag <id> python:3.13-slim`, then build with `docker compose build app`. Alternatively point `FROM` in the `Dockerfile` at the exact local tag. Do not solve this by pulling.
+- `docker history zaban-app:latest` was the command that would show the base layer; it was interrupted, so the parent image id is still unknown.
+
+## Questions waiting for the user
+
+1. May an adult with only top-up tokens and no running plan period use the service? Today `require_plan` requires an open period, so the answer is no. My recommendation was yes.
+2. May an adult who never bought a plan buy a token package? Today yes, the top-up page is open to any signed-in adult.
+3. When a plan the administrator has switched off was already paid for and reserved, should it still start when its turn comes? Today a deleted plan cancels the reservation, but a deactivated plan still starts, because the money was paid.
+4. Should an adult be able to cancel a reservation they booked for a future period? There is no way to cancel one today.
+
+## Verified before stopping
+
+- The full suite passed (324 tests) when it was last run here.
+- The whole flow was exercised over HTTP against a local run: admin creates a plan and a token package, an adult signs up, buys the plan (starts at once), buys a second plan (booked, `reserved: true`, `reserved_plans: 1`), buys a token package (`extra_tokens_remaining: 5000`), and `/usage`, `/me` and `/payments` all report the separate numbers.
+- `node --check` passes on `plan.js`, `admin.js`, `common.js` and `student.js`.
+- Not done: a real click-through of `/plan` and the "شارژ توکن" tab in a browser.

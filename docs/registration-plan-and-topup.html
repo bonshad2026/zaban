@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>روال ثبت‌نام، پلن و شارژ توکن | گفتاریار</title>
+<style>
+:root { --bg:#f7f7f5; --card:#ffffff; --text:#1d1d1f; --muted:#6b6b70; --border:#dcdcd8; --accent:#2f6fdb; --soft:#eef3fd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#16171a; --card:#1f2024; --text:#ececf0; --muted:#9a9aa3; --border:#34353b; --accent:#7aa6ff; --soft:#1b2433; } }
+:root[data-theme="dark"] { --bg:#16171a; --card:#1f2024; --text:#ececf0; --muted:#9a9aa3; --border:#34353b; --accent:#7aa6ff; --soft:#1b2433; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Tahoma, sans-serif; line-height:1.9; }
+main { max-width:920px; margin:0 auto; padding:16px 16px 64px; }
+h1 { font-size:1.5rem; margin:8px 0; }
+h2 { font-size:1.15rem; margin:32px 0 8px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+h3 { font-size:1rem; margin:20px 0 6px; color:var(--muted); }
+p, li { font-size:.98rem; }
+.lead { color:var(--muted); }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin:12px 0; }
+.flow { counter-reset:step; list-style:none; padding:0; margin:12px 0; }
+.flow > li { position:relative; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 52px 10px 14px; margin:8px 0; }
+.flow > li::before { counter-increment:step; content:counter(step); position:absolute; right:12px; top:10px; width:26px; height:26px; line-height:26px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:.85rem; font-weight:700; }
+table { width:100%; border-collapse:collapse; margin:12px 0; background:var(--card); font-size:.95rem; }
+th, td { border:1px solid var(--border); padding:8px 10px; text-align:right; vertical-align:top; }
+th { background:var(--soft); }
+code { direction:ltr; display:inline-block; font-family:Consolas, monospace; font-size:.9em; background:var(--soft); border-radius:5px; padding:0 5px; }
+.note { background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin:12px 0; }
+.toc { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 16px; }
+.toc a { color:var(--accent); text-decoration:none; }
+.toc ol { margin:6px 0; padding-right:20px; }
+.tag { display:inline-block; font-size:.8rem; border:1px solid var(--border); border-radius:999px; padding:0 10px; color:var(--muted); margin-inline-start:6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>روال ثبت‌نام، پلن ماهانه و شارژ توکن</h1>
+<p class="lead">همان تصمیم‌هایی که با مالک محصول نهایی شد و در کد پیاده شد. متن کامل همین سند در <code>docs/registration-plan-and-topup.md</code> است.</p>
+
+<nav class="toc">
+  <strong>فهرست</strong>
+  <ol>
+    <li><a href="#who">مشتری کیست</a></li>
+    <li><a href="#signup">ثبت‌نام</a></li>
+    <li><a href="#plan">پلن ماهانه</a></li>
+    <li><a href="#topup">شارژ توکن</a></li>
+    <li><a href="#usage">گزارش مصرف</a></li>
+    <li><a href="#pay">پرداخت</a></li>
+    <li><a href="#code">نقطه‌های کد</a></li>
+    <li><a href="#open">یک تصمیم باز</a></li>
+  </ol>
+</nav>
+
+<h2 id="who">۱. مشتری کیست</h2>
+<p>محصول تک‌مشتری است. هر کسی که در سایت ثبت‌نام می‌کند یک بزرگسال است که برای خودش یاد می‌گیرد. خرید سازمانی، چندکاربره یا سهمیه‌ی مشترک نداریم.</p>
+<p>هر بزرگسال یک ردیف جدا در جدول <code>guardians</code> دارد و شمارنده‌های توکنش روی همان ردیف است. مصرف یک نفر هیچ اثری روی شمارنده‌ی نفر دیگر ندارد.</p>
+
+<h3>حساب داخلی سایت</h3>
+<p>قبلاً ثبت‌نام به «اولین مشتری فعال» وصل بود؛ اگر هیچ مشتری‌ای وجود نداشت، ثبت‌نام خطای «سرویس آماده نیست» می‌داد. این وابستگی برداشته شد.</p>
+<div class="card">
+  <p>حالا ثبت‌نام از یک حساب داخلی استفاده می‌کند که خود سایت می‌سازد (<code>src/zaban/services/tenants.py</code>):</p>
+  <ul>
+    <li>نام «گفتاریار»، نوع <code>platform</code>.</li>
+    <li>کلید API ندارد؛ مقدار ذخیره‌شده هش هیچ کلیدی نیست، پس هیچ درخواستی نمی‌تواند به آن وصل شود.</li>
+    <li>سهمیه‌ی توکن ندارد و از بررسی سهمیه‌ی مشتری کنار گذاشته می‌شود، چون هر بزرگسال هزینه‌ی پلن خودش را می‌دهد.</li>
+    <li>فقط یک بار ساخته می‌شود و بعد همان پیدا می‌شود.</li>
+  </ul>
+</div>
+<p>مشتری‌های API (کسانی که با کلید خودشان به سرویس وصل می‌شوند) دست‌نخورده می‌مانند و نوعشان <code>customer</code> است.</p>
+
+<h2 id="signup">۲. ثبت‌نام</h2>
+<ol class="flow">
+  <li>بزرگسال شماره‌ی موبایل را در <code>/signup</code> وارد می‌کند و «ارسال کد» را می‌زند.</li>
+  <li>سرور کد یک‌بارمصرف می‌سازد و با پیامک می‌فرستد. در محیط توسعه، اگر ارائه‌دهنده‌ی پیامک تنظیم نشده باشد، کد روی همان صفحه نشان داده می‌شود.</li>
+  <li>بزرگسال کد، نام و نام خانوادگی و رمز عبور را می‌فرستد.</li>
+  <li>سرور شماره را بررسی می‌کند، تکراری نبودنش را می‌سازد، کد را می‌سنجد و حساب را در حساب داخلی سایت می‌سازد.</li>
+  <li>یک کوکی ورود <code>HttpOnly</code> ست می‌شود. مرورگر هیچ کلید API نگه نمی‌دارد.</li>
+</ol>
+<p>پس از ثبت‌نام، بزرگسال پلن فعال ندارد. برای شروع درس باید پلن ماهانه بخرد.</p>
+<div class="note">
+  <strong>محدودیت کد:</strong> یک کد در دقیقه برای هر شماره، حداکثر ۵ کد در ساعت برای هر شماره و ۲۰ کد در ساعت برای هر نشانی. هر کد هم حداکثر ۵ بار قابل امتحان است.
+</div>
+
+<h2 id="plan">۳. پلن ماهانه</h2>
+<h3>تعریف پلن در پنل ادمین</h3>
+<p>در تب «پلن‌ها»ی <code>/admin</code>، مدیر برای هر پلن نام فارسی و انگلیسی، قیمت به تومان، مدت به روز (پیش‌فرض ۳۰) و سقف توکن همان دوره را تعیین می‌کند. مثلاً پلن A یک میلیون توکن و پلن B دو میلیون توکن. قیمت و تعداد توکن هیچ‌کدام در کد ثابت نیستند.</p>
+
+<h3>شروع و پایان دوره</h3>
+<p>دوره از لحظه‌ی تأیید پرداخت شروع می‌شود و دقیقاً به اندازه‌ی «مدت» همان پلن طول می‌کشد. اگر مدت ۳۰ روز باشد و پرداخت ۱۷ اردیبهشت تأیید شود، دوره ۱۶ خرداد تمام می‌شود.</p>
+<p>تمدید زودهنگام وجود ندارد؛ یعنی دوره هیچ‌وقت جلوتر از موعد عوض نمی‌شود و روزهای باقی‌مانده سوخت نمی‌شوند.</p>
+
+<h3>توکن‌های دوره</h3>
+<p>هر دوره سقف توکن خودش را دارد و مصرفش از صفر شمرده می‌شود. توکن مصرف‌نشده‌ی یک دوره به دوره‌ی بعد منتقل نمی‌شود و در پایان دوره از بین می‌رود.</p>
+
+<h3>خرید پلن وقتی دوره‌ی فعلی هنوز تمام نشده</h3>
+<p>این خرید رد نمی‌شود. پلن خریداری‌شده <strong>رزرو</strong> می‌شود و در جدول <code>plan_reservations</code> با وضعیت <code>queued</code> می‌ماند. لحظه‌ای که دوره‌ی جاری تمام شد، رزرو فعال می‌شود و دوره‌ی تازه از همان لحظه شروع می‌شود؛ پس هیچ روزی بین دو دوره گم نمی‌شود.</p>
+<p>اگر چند پلن رزرو شده باشد، به ترتیب خرید یکی‌یکی فعال می‌شوند و دوره‌ها پشت سر هم می‌روند.</p>
+<p>در صفحه‌ی <code>/plan</code> تعداد پلن‌های رزروشده و تاریخ پایان دوره‌ی جاری نشان داده می‌شود و یک جمله توضیح می‌دهد که پلن خریداری‌شده از پایان همین دوره شروع می‌شود.</p>
+
+<h2 id="topup">۴. شارژ توکن</h2>
+<p>مدیر در تب «شارژ توکن»ی <code>/admin</code> بسته‌های توکن را تعریف می‌کند: نام، قیمت به تومان و تعداد توکن. بسته‌ها را می‌توان ویرایش، غیرفعال یا حذف کرد؛ بسته‌ای که پرداختی دارد حذف نمی‌شود و فقط غیرفعال می‌شود تا تاریخ پرداخت‌ها درست بماند.</p>
+<table>
+  <tr><th>قاعده</th><th>معنی</th></tr>
+  <tr><td>وابسته به پلن نیست</td><td>خرید شارژ هیچ دوره‌ای را کوتاه یا بلند نمی‌کند.</td></tr>
+  <tr><td>منقضی نمی‌شود</td><td>با پایان دوره از بین نمی‌رود؛ در دوره‌ی بعد هم هست.</td></tr>
+  <tr><td>بعد از توکن پلن مصرف می‌شود</td><td>تا وقتی توکن پلن همان دوره باقی است، به شارژ دست نمی‌زند.</td></tr>
+</table>
+<p>هر درخواست درس یا گفت‌وگو اول از توکن پلن کم می‌کند و فقط اگر توکن پلن تمام شده باشد، سراغ توکن‌های خریداری‌شده می‌رود.</p>
+
+<h2 id="usage">۵. گزارش مصرف</h2>
+<h3>بزرگسال</h3>
+<p>در <code>/plan</code> و در گزارش مصرف (<code>GET /v1/web/billing/usage</code>) این‌ها جدا نشان داده می‌شوند:</p>
+<ul>
+  <li>سقف توکن پلن، مصرف‌شده و مانده</li>
+  <li>توکن خریداری‌شده: مانده و مصرف‌شده</li>
+  <li>تاریخ شروع و پایان دوره و روزهای باقی‌مانده</li>
+  <li>پلن‌های رزروشده</li>
+  <li>تاریخچه‌ی پرداخت‌های تأییدشده، با نوع هر کدام (پلن یا شارژ)</li>
+</ul>
+<h3>مدیر</h3>
+<p>در تب «بزرگسالان»ی <code>/admin</code> برای هر نفر جداگانه دیده می‌شود: نوع پلن، اعتبار پلن تا، توکن پلن (مصرف از سقف)، توکن پلن (مانده) و شارژ توکن (مانده). این عددها فقط مربوط به همان نفر است.</p>
+
+<h2 id="pay">۶. پرداخت</h2>
+<p>پرداخت از درگاه انجام می‌شود و فقط سرور نتیجه را تعیین می‌کند. مرورگر هیچ‌وقت نمی‌تواند بگوید پرداخت موفق بوده.</p>
+<ul>
+  <li>ارائه‌دهنده و شناسه‌ی پذیرنده در پنل ادمین تنظیم می‌شوند.</li>
+  <li>در محیط توسعه، درگاه آزمایشی صفحه‌ی محلی با دکمه‌های «پرداخت» و «ناموفق» نشان می‌دهد.</li>
+  <li>پرداخت تأییدشده‌ی پلن یا دوره را باز می‌کند یا رزرو می‌سازد؛ پرداخت تأییدشده‌ی بسته فقط توکن اضافه می‌کند.</li>
+</ul>
+
+<h2 id="code">۷. نقطه‌های کد</h2>
+<table>
+  <tr><th>موضوع</th><th>فایل</th></tr>
+  <tr><td>حساب داخلی سایت</td><td><code>src/zaban/services/tenants.py</code></td></tr>
+  <tr><td>قواعد پلن، رزرو، مصرف و بررسی دسترسی</td><td><code>src/zaban/services/payments.py</code></td></tr>
+  <tr><td>مسیرهای پلن، بسته، پرداخت و گزارش مصرف</td><td><code>src/zaban/billing.py</code></td></tr>
+  <tr><td>تعریف پلن و بسته در پنل</td><td><code>src/zaban/admin.py</code>، <code>static/admin.html</code>، <code>static/js/admin.js</code></td></tr>
+  <tr><td>صفحه‌ی پلن</td><td><code>static/plan.html</code>، <code>static/js/plan.js</code></td></tr>
+  <tr><td>ستون‌های تازه‌ی دیتابیس</td><td><code>ADDED_COLUMNS</code> در <code>src/zaban/db.py</code></td></tr>
+</table>
+
+<h2 id="open">۸. یک تصمیم باز</h2>
+<div class="note">
+  <p>الان استفاده از سرویس به «دوره‌ی باز» گره خورده است: <code>require_plan</code> اول بررسی می‌کند که دوره‌ی پلن تمام نشده باشد و بعد مانده‌ی توکن. یعنی کسی که فقط شارژ توکن دارد و پلن فعال ندارد، فعلاً نمی‌تواند درس بگیرد.</p>
+  <p>این رفتار با تصمیم «توکن شارژ همیشه می‌ماند» یک تنش دارد. اگر مالک محصول بخواهد، می‌توان این قاعده را عوض کرد تا شارژ توکن به‌تنهایی هم اجازه‌ی استفاده بدهد. تا وقتی تصمیم گرفته نشده، رفتار فعلی همین است که در بالا نوشته شد.</p>
+</div>
+</main>
+</body>
+</html>

@@ -15,7 +15,7 @@ from zaban.security import Auth, get_student_for_auth, require_tenant, require_m
 from zaban.services.ai_gateway import stream_complete
 from zaban.services.metering import ensure_quota, record_usage
 from zaban.services.partner_output import shown_text
-from zaban.services.payments import charge_plan_tokens, has_active_plan, require_plan
+from zaban.services.payments import activate_due_reservations, charge_plan_tokens, has_active_plan, require_plan
 
 # A separate module: the server builds the instruction, the caller gets a token, and the conversation runs on that token.
 # Routes are under /v1/conv so this part can be moved or reused without touching the lesson routes.
@@ -97,6 +97,7 @@ def _reply_stream(conversation_id: str, tenant_id: str, text: str) -> Iterator[s
         record_usage(db, tenant, conversation.id, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
         # The learner's adult pays for the lesson tokens, the same as in a lesson. When the plan is used up, the conversation stops.
         owner = _owner(db, conversation.student_id)
+        activate_due_reservations(db, owner)
         closed = False
         if owner is not None:
             charge_plan_tokens(db, owner, usage.get("input_tokens", 0) + usage.get("output_tokens", 0))
@@ -124,6 +125,7 @@ def send_message(
     tenant = db.get(Tenant, conversation.tenant_id)
     ensure_quota(tenant)
     owner = _owner(db, conversation.student_id)
+    activate_due_reservations(db, owner)
     if owner is not None:
         require_plan(owner)
     return StreamingResponse(

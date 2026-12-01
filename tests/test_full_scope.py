@@ -1,14 +1,48 @@
 import base64
 import os
 
+import pytest
+
 from zaban.db import SessionLocal
-from zaban.models import Guardian
+from zaban.models import Guardian, PlanReservation
 from helpers_learner import learner_login, self_student
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 PARENT_PHONE = os.environ["ZABAN_DEMO_PARENT_PHONE"]
 PARENT_PASSWORD = os.environ["ZABAN_DEMO_PARENT_PASSWORD"]
 API_KEY = os.environ["ZABAN_DEMO_API_KEY"]
+
+
+@pytest.fixture(autouse=True)
+def _keep_the_demo_plan_as_seeded(client):
+    # The tests in this file pay for extra plans with the demo adult. A plan bought while the demo plan is running
+    # is booked for the period after it, so the booking and the plan's dates are put back after every test here.
+    with SessionLocal() as db:
+        guardian = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
+        before = (
+            guardian.plan_started_at,
+            guardian.plan_expires_at,
+            guardian.plan_token_allowance,
+            guardian.plan_tokens_used,
+            guardian.extra_tokens_remaining,
+            guardian.extra_tokens_used,
+        )
+        bookings = [r.id for r in db.query(PlanReservation).filter(PlanReservation.guardian_id == guardian.id).all()]
+    yield
+    with SessionLocal() as db:
+        guardian = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
+        (
+            guardian.plan_started_at,
+            guardian.plan_expires_at,
+            guardian.plan_token_allowance,
+            guardian.plan_tokens_used,
+            guardian.extra_tokens_remaining,
+            guardian.extra_tokens_used,
+        ) = before
+        db.query(PlanReservation).filter(
+            PlanReservation.guardian_id == guardian.id, ~PlanReservation.id.in_(bookings)
+        ).delete(synchronize_session=False)
+        db.commit()
 
 
 def _admin(client) -> None:

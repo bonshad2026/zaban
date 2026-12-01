@@ -192,7 +192,8 @@ def list_adults(db: DBSession = Depends(get_db)) -> list[dict]:
         # The plan type comes from the latest confirmed payment, since that is what extended the period.
         last = (
             db.query(Payment)
-            .filter(Payment.guardian_id == g.id, Payment.status == "confirmed")
+            .join(BillingPlan, BillingPlan.id == Payment.plan_id)
+            .filter(Payment.guardian_id == g.id, Payment.status == "confirmed", BillingPlan.kind == "plan")
             .order_by(Payment.confirmed_at.desc())
             .first()
         )
@@ -205,6 +206,12 @@ def list_adults(db: DBSession = Depends(get_db)) -> list[dict]:
                 "goal": g.goal,
                 "plan_name": plan.name if plan else None,
                 "plan_expires_at": g.plan_expires_at.isoformat() if g.plan_expires_at else None,
+                # The token numbers of this person only. They never mix with another person's numbers.
+                "plan_token_allowance": g.plan_token_allowance or 0,
+                "plan_tokens_used": g.plan_tokens_used or 0,
+                "plan_tokens_left": max(0, (g.plan_token_allowance or 0) - (g.plan_tokens_used or 0)),
+                "extra_tokens_remaining": g.extra_tokens_remaining or 0,
+                "extra_tokens_used": g.extra_tokens_used or 0,
                 "suspended": bool(g.suspended),
                 "created_at": g.created_at.isoformat(),
             }
@@ -250,7 +257,8 @@ def decide_payment(payment_id: str, body: PaymentDecision, db: DBSession = Depen
 
 @router.get("/plans", dependencies=[Depends(require_admin)])
 def list_plans(db: DBSession = Depends(get_db)) -> list[dict]:
-    rows = db.query(BillingPlan).order_by(BillingPlan.price_toman).all()
+    # Only monthly plans. Token packages are listed in their own section.
+    rows = db.query(BillingPlan).filter(BillingPlan.kind == "plan").order_by(BillingPlan.price_toman).all()
     return [
         {"id": p.id, "name": p.name, "name_en": p.name_en or "", "description": p.description, "price_toman": p.price_toman, "days": p.days, "token_allowance": p.token_allowance, "active": p.active}
         for p in rows
@@ -291,6 +299,103 @@ def delete_plan(plan_id: str, db: DBSession = Depends(get_db)) -> dict:
     if db.query(Payment).filter(Payment.plan_id == plan.id).first() is not None:
         raise HTTPException(status_code=409, detail="این پلن پرداخت ثبت‌شده دارد و حذف نمی‌شود. به‌جای آن غیرفعالش کنید.")
     db.delete(plan)
+    db.commit()
+    return {"ok": True}
+
+
+# ----- Token packages: the tokens an adult can buy on top of a plan. They never expire. -----
+
+class PackageCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    name_en: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=300)
+    price_toman: int = Field(ge=0)
+    tokens: int = Field(ge=1_000, le=1_000_000_000)
+
+
+class PackageEdit(BaseModel):
+    # Every field is optional. Only the fields that are sent change.
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    name_en: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+    price_toman: int | None = Field(default=None, ge=0)
+    tokens: int | None = Field(default=None, ge=1_000, le=1_000_000_000)
+
+
+def _package_out(package: BillingPlan) -> dict:
+    return {
+        "id": package.id,
+        "name": package.name,
+        "name_en": package.name_en or "",
+        "description": package.description,
+        "price_toman": package.price_toman,
+        "tokens": package.token_allowance,
+        "active": package.active,
+    }
+
+
+@router.get("/token-packages", dependencies=[Depends(require_admin)])
+def list_token_packages(db: DBSession = Depends(get_db)) -> list[dict]:
+    rows = db.query(BillingPlan).filter(BillingPlan.kind == "topup").order_by(BillingPlan.token_allowance).all()
+    return [_package_out(p) for p in rows]
+
+
+@router.post("/token-packages", status_code=201, dependencies=[Depends(require_admin)])
+def create_token_package(body: PackageCreate, db: DBSession = Depends(get_db)) -> dict:
+    package = BillingPlan(
+        kind="topup",
+        name=body.name.strip(),
+        name_en=body.name_en.strip() or None,
+        description=body.description.strip(),
+        price_toman=body.price_toman,
+        days=0,
+        token_allowance=body.tokens,
+    )
+    db.add(package)
+    db.commit()
+    return {"id": package.id}
+
+
+@router.post("/token-packages/{package_id}/update", dependencies=[Depends(require_admin)])
+def update_token_package(package_id: str, body: PackageEdit, db: DBSession = Depends(get_db)) -> dict:
+    package = db.get(BillingPlan, package_id)
+    if package is None or package.kind != "topup":
+        raise HTTPException(status_code=404, detail="Not found")
+    sent = body.model_dump(exclude_unset=True)
+    for key, value in sent.items():
+        if value is None:
+            continue
+        if key == "tokens":
+            package.token_allowance = value
+            continue
+        if key == "name_en":
+            value = value.strip() or None
+        elif isinstance(value, str):
+            value = value.strip()
+        setattr(package, key, value)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/token-packages/{package_id}/active", dependencies=[Depends(require_admin)])
+def set_token_package_active(package_id: str, body: PlanUpdate, db: DBSession = Depends(get_db)) -> dict:
+    package = db.get(BillingPlan, package_id)
+    if package is None or package.kind != "topup":
+        raise HTTPException(status_code=404, detail="Not found")
+    package.active = body.active
+    db.commit()
+    return {"ok": True}
+
+
+@router.delete("/token-packages/{package_id}", dependencies=[Depends(require_admin)])
+def delete_token_package(package_id: str, db: DBSession = Depends(get_db)) -> dict:
+    # A package that payments refer to stays, so the history reads correctly. It can be switched off instead.
+    package = db.get(BillingPlan, package_id)
+    if package is None or package.kind != "topup":
+        raise HTTPException(status_code=404, detail="Not found")
+    if db.query(Payment).filter(Payment.plan_id == package.id).first() is not None:
+        raise HTTPException(status_code=409, detail="این بسته پرداخت ثبت‌شده دارد و حذف نمی‌شود. به‌جای آن غیرفعالش کنید.")
+    db.delete(package)
     db.commit()
     return {"ok": True}
 

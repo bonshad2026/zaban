@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session as DBSession
 from zaban.base import cookie_path
 from zaban.config import settings
 from zaban.db import get_db
-from zaban.models import Consent, Guardian, Student, Tenant, VoiceSample, WebSession, utcnow
+from zaban.models import Consent, Guardian, Student, VoiceSample, WebSession, utcnow
 from zaban.schemas import AccentChoice, OtpLogin, OtpRequest, PasswordReset, SignUpCreate, UserLogin
 from zaban.security import WEB_COOKIE, read_web_session, session_is_current
 from zaban.services.web_sessions import start_web_session
@@ -15,7 +15,16 @@ from zaban.services.otp import check_code, development_code, normalize_phone, re
 from zaban.services.passwords import hash_password, verify_password
 from zaban.services.referrals import new_code, referral_summary
 from zaban.services.partner_budget import remaining_percent, warnings as budget_warnings
-from zaban.services.payments import has_active_plan, require_plan
+from zaban.services.payments import (
+    activate_due_reservations,
+    extra_tokens_left,
+    has_active_plan,
+    period_is_open,
+    plan_tokens_left,
+    require_plan,
+    tokens_left,
+)
+from zaban.services.tenants import platform_tenant
 
 # Sign-in endpoints for the website. They set an HttpOnly cookie, so the browser never holds an API key.
 # Adults sign in with a mobile number and a password. Forgotten passwords are reset with an SMS code.
@@ -90,10 +99,9 @@ def sign_up(body: SignUpCreate, response: Response, request: Request, db: DBSess
         raise HTTPException(status_code=400, detail="Enter a valid mobile number")
     if db.query(Guardian).filter(Guardian.phone == phone).first():
         raise HTTPException(status_code=409, detail="This number is already registered. Sign in instead")
-    tenant = db.query(Tenant).filter(Tenant.status == "active").order_by(Tenant.created_at).first()
-    if tenant is None:
-        raise HTTPException(status_code=503, detail="The service is not ready yet")
-
+    # Adults who sign up here belong to the website's own account. They never borrow a customer's account,
+    # so a sign-up does not depend on any customer existing.
+    tenant = platform_tenant(db)
     check_code(db, phone, body.code)
     referrer = None
     if body.referral_code and body.referral_code.strip():
@@ -319,21 +327,25 @@ def plan_status(
     # What the learner sees at the top of the learner page: no plan, a plan that ended, tokens used up,
     # tokens left below an administrator's threshold, or a plan close to its end date.
     guardian = _guardian_from_cookie(db, zaban_student)
+    activate_due_reservations(db, guardian)
     now = utcnow()
     active = has_active_plan(guardian)
     alerts = []
     if not active:
-        if guardian.plan_expires_at is not None and guardian.plan_expires_at <= now:
-            alerts.append({"kind": "expired"})
-        elif guardian.plan_token_allowance > 0 and guardian.plan_tokens_used >= guardian.plan_token_allowance:
+        if period_is_open(guardian):
+            # The period is still running but every token is spent; bought tokens are the way to go on.
             alerts.append({"kind": "tokens_used"})
+        elif guardian.plan_expires_at is not None:
+            alerts.append({"kind": "expired"})
         else:
             alerts.append({"kind": "no_plan"})
     else:
         alerts = budget_warnings(db, guardian, now)
     return {
         "has_active_plan": active,
-        "tokens_remaining_percent": remaining_percent(guardian) if guardian.plan_token_allowance > 0 else None,
+        "tokens_remaining_percent": remaining_percent(guardian) if tokens_left(guardian) > 0 or guardian.plan_token_allowance else None,
+        "plan_tokens_left": plan_tokens_left(guardian),
+        "extra_tokens_left": extra_tokens_left(guardian),
         "expires_at": guardian.plan_expires_at.isoformat() if guardian.plan_expires_at else None,
         "alerts": alerts,
     }
@@ -345,6 +357,7 @@ def me(
     db: DBSession = Depends(get_db),
 ) -> dict:
     guardian = _guardian_from_cookie(db, zaban_student)
+    activate_due_reservations(db, guardian)
     self_profile = _self_profile(db, guardian)
     return {
         "role": "student",
@@ -352,6 +365,8 @@ def me(
         "id": self_profile.id if self_profile else None,
         "has_own_learning": self_profile is not None,
         "has_active_plan": has_active_plan(guardian),
+        "plan_tokens_left": plan_tokens_left(guardian),
+        "extra_tokens_left": extra_tokens_left(guardian),
         # How many adults chose this adult as their teacher. The header shows "My students" from one.
         "students": db.query(Guardian).filter(Guardian.teacher_id == guardian.id).count(),
     }

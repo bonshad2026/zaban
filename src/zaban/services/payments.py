@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Protocol
 
 import httpx
@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session as DBSession
 
 from zaban.config import settings
-from zaban.models import BillingPlan, Guardian, Payment, utcnow
+from zaban.models import BillingPlan, Guardian, Payment, PlanReservation, utcnow
 
 
 class PaymentGateway(Protocol):
@@ -96,8 +96,87 @@ def mark_paid(db: DBSession, payment: Payment) -> None:
         db.commit()
 
 
+# The plan of a person, the token packages they bought, and the plan they booked for the next period.
+# Rules, in the order the administrator asked for them:
+#   - A plan runs for its own number of days (30 by default), counted from the moment it starts.
+#   - The plan's own tokens are used first. When they run out, the tokens bought separately are used.
+#     Those bought tokens do not expire, so they are still there at the next period.
+#   - Nothing carries over from one plan period to the next. The period's leftover tokens are lost at its end.
+#   - A plan bought while a period is running waits; it starts the moment the running period ends.
+
+
+def period_is_open(guardian: Guardian | None) -> bool:
+    # The paid period is running while its end date has not passed. Tokens do not end the period.
+    return guardian is not None and guardian.plan_expires_at is not None and guardian.plan_expires_at > utcnow()
+
+
+def plan_tokens_left(guardian: Guardian | None) -> int:
+    if guardian is None:
+        return 0
+    return max(0, (guardian.plan_token_allowance or 0) - (guardian.plan_tokens_used or 0))
+
+
+def extra_tokens_left(guardian: Guardian | None) -> int:
+    if guardian is None:
+        return 0
+    return max(0, guardian.extra_tokens_remaining or 0)
+
+
+def tokens_left(guardian: Guardian | None) -> int:
+    return plan_tokens_left(guardian) + extra_tokens_left(guardian)
+
+
+def has_active_plan(guardian: Guardian | None) -> bool:
+    # The person can use the service while the paid period is running and there is any token left to spend.
+    return period_is_open(guardian) and tokens_left(guardian) > 0
+
+
+def start_plan(guardian: Guardian, plan: BillingPlan, start: datetime) -> None:
+    # A period keeps its own allowance. The previous period is forgotten, so its leftover tokens are gone.
+    guardian.plan_started_at = start
+    guardian.plan_expires_at = start + timedelta(days=plan.days)
+    guardian.plan_token_allowance = plan.token_allowance
+    guardian.plan_tokens_used = 0
+
+
+def activate_due_reservations(db: DBSession, guardian: Guardian | None) -> None:
+    # A booked plan starts when the running period ends, never earlier. Periods run back to back, so an
+    # adult who booked several months in advance gets them in order without losing the days in between.
+    if guardian is None:
+        return
+    changed = False
+    while not period_is_open(guardian):
+        reservation = (
+            db.query(PlanReservation)
+            .filter(PlanReservation.guardian_id == guardian.id, PlanReservation.status == "queued")
+            .order_by(PlanReservation.created_at)
+            .first()
+        )
+        if reservation is None:
+            break
+        plan = db.get(BillingPlan, reservation.plan_id)
+        if plan is None or plan.kind != "plan":
+            reservation.status = "cancelled"
+            changed = True
+            continue
+        # The next period starts the moment the previous one ended, or now when there was no period.
+        start = guardian.plan_expires_at or utcnow()
+        start_plan(guardian, plan, start)
+        reservation.status = "activated"
+        reservation.activated_at = utcnow()
+        changed = True
+    if changed:
+        db.commit()
+
+
+def queued_plan_count(db: DBSession, guardian: Guardian | None) -> int:
+    if guardian is None:
+        return 0
+    return db.query(PlanReservation).filter(PlanReservation.guardian_id == guardian.id, PlanReservation.status == "queued").count()
+
+
 def confirm_payment(db: DBSession, payment: Payment, ok: bool) -> None:
-    # Only the server decides this. A confirmed payment extends the guardian's plan period.
+    # Only the server decides this. A confirmed plan payment opens a period, or books the next one.
     if payment.status not in ("pending", "paid"):
         return
     if not ok:
@@ -108,32 +187,43 @@ def confirm_payment(db: DBSession, payment: Payment, ok: bool) -> None:
     plan = db.get(BillingPlan, payment.plan_id)
     guardian = db.get(Guardian, payment.guardian_id)
     now = utcnow()
-    # A new plan starts on the day of payment with its full allowance. Nothing carries over from an old plan.
-    guardian.plan_started_at = now
-    guardian.plan_expires_at = now + timedelta(days=plan.days)
-    guardian.plan_token_allowance = plan.token_allowance
-    guardian.plan_tokens_used = 0
+    if plan is not None and plan.kind == "topup":
+        # A bought token package only adds tokens. It never touches the period and never expires.
+        guardian.extra_tokens_remaining = (guardian.extra_tokens_remaining or 0) + plan.token_allowance
+    elif period_is_open(guardian):
+        # The running period keeps its days and its tokens; the paid plan waits for its end.
+        db.add(
+            PlanReservation(
+                guardian_id=guardian.id,
+                plan_id=payment.plan_id,
+                payment_id=payment.id,
+                status="queued",
+                created_at=now,
+            )
+        )
+    else:
+        start_plan(guardian, plan, now)
     payment.status = "confirmed"
     payment.confirmed_at = now
     db.commit()
 
 
-def has_active_plan(guardian: Guardian) -> bool:
-    # A plan is active until its date passes or its tokens are used up, whichever comes first.
-    return (
-        guardian.plan_expires_at is not None
-        and guardian.plan_expires_at > utcnow()
-        and guardian.plan_tokens_used < guardian.plan_token_allowance
-    )
-
-
 def charge_plan_tokens(db: DBSession, guardian: Guardian, tokens: int) -> None:
-    # Every lesson reply is charged to the adult who pays for the learner.
-    guardian.plan_tokens_used += tokens
+    # Every lesson reply is charged to the adult who pays for the learner. The plan's own tokens go first;
+    # only what is left over is taken from the tokens they bought separately.
+    tokens = max(0, int(tokens))
+    from_plan = min(plan_tokens_left(guardian), tokens)
+    guardian.plan_tokens_used = (guardian.plan_tokens_used or 0) + from_plan
+    rest = tokens - from_plan
+    if rest:
+        guardian.extra_tokens_used = (guardian.extra_tokens_used or 0) + rest
+        guardian.extra_tokens_remaining = max(0, (guardian.extra_tokens_remaining or 0) - rest)
     db.commit()
 
 
 def require_plan(guardian: Guardian | None) -> None:
-    # Adults without an active plan cannot use the service. They must choose and pay for a plan first.
-    if guardian is None or not has_active_plan(guardian):
+    # Adults without a running period cannot use the service. They must choose and pay for a plan first.
+    if not period_is_open(guardian):
         raise HTTPException(status_code=402, detail="Choose a plan first to use the service")
+    if tokens_left(guardian) <= 0:
+        raise HTTPException(status_code=402, detail="Your tokens are used up. Buy more tokens to continue")

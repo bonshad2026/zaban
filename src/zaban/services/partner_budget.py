@@ -4,11 +4,13 @@ from datetime import datetime
 from sqlalchemy.orm import Session as DBSession
 
 from zaban.models import Guardian
+from zaban.services.payments import extra_tokens_left, plan_tokens_left
 from zaban.services.partner_settings import partner_value
 
 
 def tokens_left(owner: Guardian) -> int:
-    return max(0, owner.plan_token_allowance - owner.plan_tokens_used)
+    # Everything the adult can still spend: the plan's own tokens, then the tokens bought separately.
+    return plan_tokens_left(owner) + extra_tokens_left(owner)
 
 
 def reserve_reached(db: DBSession, owner: Guardian | None) -> bool:
@@ -19,9 +21,11 @@ def reserve_reached(db: DBSession, owner: Guardian | None) -> bool:
 
 
 def remaining_percent(owner: Guardian) -> int:
-    if owner.plan_token_allowance <= 0:
+    # The tokens of this period plus the bought tokens that are still there, against everything bought.
+    total = (owner.plan_token_allowance or 0) + (owner.extra_tokens_remaining or 0) + (owner.extra_tokens_used or 0)
+    if total <= 0:
         return 100
-    return max(0, 100 - round(owner.plan_tokens_used * 100 / owner.plan_token_allowance))
+    return max(0, round(tokens_left(owner) * 100 / total))
 
 
 def warnings(db: DBSession, owner: Guardian | None, now: datetime) -> list[dict]:
@@ -30,7 +34,7 @@ def warnings(db: DBSession, owner: Guardian | None, now: datetime) -> list[dict]
     if owner is None:
         return []
     out = []
-    if owner.plan_token_allowance > 0:
+    if (owner.plan_token_allowance or 0) + (owner.extra_tokens_remaining or 0) > 0:
         left = remaining_percent(owner)
         thresholds = [int(p) for p in partner_value(db, "partner_token_warn_remaining").split(",") if p.strip()]
         reached = [p for p in thresholds if left <= p]

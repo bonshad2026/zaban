@@ -61,7 +61,10 @@ def test_the_stand_in_page_never_calls_or_returns_to_a_root_address():
 
 def test_the_stand_in_page_loads_the_shared_helpers_before_its_script(client):
     html = client.get("/dev/pay/does-not-matter").text
-    assert html.index('src="/static/js/common.js"') < html.index("const paymentId")
+    # The cached helpers carry a version after the file name, so only the address is fixed here.
+    helpers = re.search(r'src="/static/js/common\.js[^"]*"', html)
+    assert helpers is not None
+    assert helpers.start() < html.index("const paymentId")
 
 
 def test_the_stand_in_page_is_scoped_to_the_base_path_when_installed_under_it(client):
@@ -71,7 +74,7 @@ def test_the_stand_in_page_is_scoped_to_the_base_path_when_installed_under_it(cl
     finally:
         _set_base_path(previous)
     assert 'window.ZABAN_BASE="/zaban";' in html
-    assert 'src="/zaban/static/js/common.js"' in html
+    assert re.search(r'src="/zaban/static/js/common\.js[^"]*"', html) is not None
     assert 'href="/zaban/static/css/app.css' in html
     assert re.search(r'\s(?:href|src|action)="/(?!/|zaban/)', html) is None
 
@@ -104,7 +107,7 @@ def test_the_payment_flow_keeps_the_sign_in_under_a_base_path():
         # The redirect the page follows already carries the base path.
         assert paid.json()["redirect"] == f"/zaban/dev/pay/{paid.json()['payment_id']}"
         page = browser.get(f"/dev/pay/{paid.json()['payment_id']}").text
-        assert 'src="/zaban/static/js/common.js"' in page
+        assert re.search(r'src="/zaban/static/js/common\.js[^"]*"', page) is not None
 
         confirmed = browser.post("/v1/web/billing/fake/confirm", json={"payment_id": paid.json()["payment_id"], "ok": True})
         assert confirmed.status_code == 200, confirmed.text

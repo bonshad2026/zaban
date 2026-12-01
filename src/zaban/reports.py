@@ -13,7 +13,7 @@ from zaban.services.partner_budget import reserve_reached
 from zaban.services.partner_end import finish_partner_session
 from zaban.services.partner_selftest import run_test_update
 from zaban.services.partner_settings import partner_value
-from zaban.services.payments import has_active_plan
+from zaban.services.payments import activate_due_reservations, has_active_plan
 
 router = APIRouter()
 
@@ -231,6 +231,7 @@ def evaluate_report(
     # (too few messages to judge), "plan" (the plan has no tokens left for it) or "failed" (the model could not be reached).
     student = get_student_for_auth(db, auth, student_id)
     owner = db.get(Guardian, student.self_owner_id) if student.self_owner_id else None
+    activate_due_reservations(db, owner)
     min_messages = int(partner_value(db, "partner_min_messages_eval"))
     if owner is not None and (not has_active_plan(owner) or reserve_reached(db, owner)):
         return {"state": "plan"}

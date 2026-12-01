@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from zaban.models import Tenant, Usage
+from zaban.services.tenants import is_platform
 from zaban.services.ai import estimate_cost
 from zaban.services.ai_gateway import current_config
 from zaban.services.ai_models import prices_for
@@ -10,6 +11,9 @@ from zaban.services.settings_store import default_prices
 
 
 def ensure_quota(tenant: Tenant) -> None:
+    # The internal website account has no token quota of its own: every adult there pays for their own plan.
+    if is_platform(tenant):
+        return
     if tenant.used_tokens >= tenant.quota_tokens:
         raise HTTPException(status_code=402, detail="Token quota exhausted")
 

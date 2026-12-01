@@ -10,8 +10,7 @@ Set these as environment variables on the server (Liara: the app's environment s
 |---|---|---|
 | `ENVIRONMENT` | `production` | Required. The app refuses to start without `SECRET_KEY` in production. |
 | `SECRET_KEY` | long random text | Required. Keep it: changing it signs everyone out. |
-| `DATABASE_URL` | PostgreSQL address or SQLite file URL | Required for shared staging; SQLite must use persistent storage. |
-| `POSTGRES_PASSWORD` | password | Used by the Docker database service. |
+| `DATABASE_URL` | SQLite file URL | Required for shared staging; use persistent storage. |
 | `BASE_URL` | `https://<domain>` or `https://<domain>/zaban` | The full public address. The path is needed when the site shares a domain. This is also the address used for the payment return. |
 | `ADMIN_PASSWORD` | strong password | Without it nobody can sign in to `/admin`. |
 | `OTP_TTL_SECONDS` | `60` | How long an SMS code is valid. |
@@ -62,7 +61,7 @@ To go back: start the previous image again. The database is shared, so any setti
 
 ## 6. Local development
 
-For a local run, copy `.env.example` to `.env`, fill in `SECRET_KEY` and `POSTGRES_PASSWORD`, and use `ENVIRONMENT=development`. The development SMS sender and the fake payment gateway are used when the panel is empty.
+For a local run, copy `.env.example` to `.env`, fill in `SECRET_KEY`, and use `ENVIRONMENT=development`. The development SMS sender and the fake payment gateway are used when the panel is empty.
 
 ## 7. Shared staging releases
 
