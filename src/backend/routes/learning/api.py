@@ -734,7 +734,7 @@ def end_session(session_id: str, auth: Auth = Depends(get_auth), db: DBSession =
     db.commit()
     # Score the lesson now, so the learner sees it at once. If the model cannot be reached, the score is made later.
     try:
-        finish_partner_session(db, session)
+        finish_partner_session(db, session, force=True)
     except Exception:
         db.rollback()
     return _session_out(session, now)

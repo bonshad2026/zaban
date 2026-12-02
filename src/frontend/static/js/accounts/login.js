@@ -76,6 +76,7 @@
     Z.show($("passwordPart"), !useCode);
     Z.show($("codePart"), useCode);
     Z.showError($("loginError"), "");
+    Z.show($("loginSignupHint"), false);
     if (useCode) {
       setBilingual($("codeModeLink"), "ورود با رمز عبور", "Sign in with a password");
     } else {
@@ -87,9 +88,16 @@
   // After a code is sent, the send button is replaced by a countdown until a new code can be asked for.
   let stopLoginResendWait = () => {};
 
+  function showSignupHint(phone) {
+    const link = $("loginSignupLink");
+    link.href = Z.url("/signup?phone=" + encodeURIComponent(phone));
+    Z.show($("loginSignupHint"), true);
+  }
+
   async function sendLoginCode() {
     if ($("loginSendBtn").hidden) return;
     Z.showError($("loginError"), "");
+    Z.show($("loginSignupHint"), false);
     const phone = $("loginPhone").value.trim();
     if (!phone) {
       Z.showError($("loginError"), t("ابتدا شماره‌ی موبایل را وارد کنید.", "Enter your mobile number first."));
@@ -110,6 +118,8 @@
         return;
       }
       Z.showError($("loginError"), err.message);
+      // The number has no account: point the visitor to sign-up with the same number.
+      if (err.status === 404) showSignupHint(phone);
     }
   }
 

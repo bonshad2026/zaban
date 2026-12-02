@@ -39,6 +39,9 @@
 
         <button type="submit" class="wide" id="loginSubmit" data-fa="ورود" data-en="Sign in">ورود</button>
         <p class="error" id="loginError" hidden></p>
+        <p class="notice" id="loginSignupHint" hidden>
+          <a href="/signup" id="loginSignupLink" data-fa="رفتن به صفحه ثبت‌نام" data-en="Go to sign up">رفتن به صفحه ثبت‌نام</a>
+        </p>
         <div class="links d-flex flex-column align-items-center gap-2">
           <a href="#" id="codeModeLink" data-fa="ورود با کد پیامکی" data-en="Sign in with an SMS code">ورود با کد پیامکی</a>
           <a href="#" id="forgotLink" data-fa="رمز عبور را فراموش کرده‌ام" data-en="I forgot my password">رمز عبور را فراموش کرده‌ام</a>
@@ -88,7 +91,7 @@
     </main>
   </div>
 
-  <script src="/static/js/common.js?v=30"></script>
+  <script src="/static/js/common.js"></script>
   <script src="/static/js/accounts/login.js"></script>
 </body>
 </html>

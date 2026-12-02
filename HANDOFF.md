@@ -1,5 +1,19 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Report transcript and explicit evaluation (2026-12-02)
+
+- The owner reported two bugs: a report's conversation showed the teacher's raw JSON instead of the reply, and pressing "evaluate" always answered that there were too few messages even after ending the lesson.
+- `GET /v1/students/{id}/reports/{type}/{id}/messages` now parses each teacher answer with `parse_output` and returns the reply text plus `feedback` and `new_phrase`; `report-view.js` shows the correction and new phrase under the teacher's line.
+- `finish_partner_session` gained `force=True`. An explicit end (`POST /sessions/{id}/end`) and the report's evaluate button now evaluate with at least one learner message; the `partner_min_messages_eval` setting still applies to automatic processing (timeout, retry, token exhaustion). The judge transcript also reads the teacher's reply text instead of raw JSON.
+- Updated the setting help and `docs/partner/conversation-partner.md` section 13.7. Added tests for the parsed transcript and the forced short-lesson evaluation; `tests/learning/test_report_items.py` and `tests/partner/test_partner_phase2.py` passed locally (29 passed). Browser verification and an image rebuild remain for the owner.
+
+## Unknown number on the sign-in code request (2026-12-02)
+
+- The owner reported that asking for an SMS sign-in code with an unregistered number showed nothing and sent no SMS. The server used to return a silent success for `purpose: "login"` when the number had no account, so the form could not explain what happened.
+- `POST /v1/web/user/otp/request` now returns `404` with `This number is not registered. Sign up first` for an unknown number in login mode. The reset flow still returns the silent success, so it does not reveal whether a number has an account.
+- `login.js` shows the bilingual error and a "Go to sign up" link that carries the phone number to `/signup?phone=...`; `signup.js` prefills the phone field from that query.
+- No cache-version bumps were kept: `/static/` already sends `Cache-Control: no-cache`, so browsers revalidate every asset. The legacy `?v=` query strings were also removed from every page asset URL, so pages no longer carry manual versions. `AGENTS.md` now says not to add or bump `?v=` for cache busting. `tests/accounts/test_web.py` was updated for the new `404`; the file passed locally (25 passed). The owner still needs to rebuild the image and verify the browser flow.
+
 ## Microphone permission and mobile speech (2026-12-02)
 
 - The owner reported that on production the lesson microphone says the browser did not allow it, with no permission prompt, and that on mobile the microphone opens but nothing is transcribed.

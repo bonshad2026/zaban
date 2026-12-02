@@ -11,8 +11,8 @@ from backend.services.learning.progress import actual_percent, planned_percent, 
 from backend.services.learning.sessions import finish_if_due
 from backend.services.partner.partner_budget import reserve_reached
 from backend.services.partner.partner_end import finish_partner_session
+from backend.services.partner.partner_output import parse_output
 from backend.services.partner.partner_selftest import run_test_update
-from backend.services.partner.partner_settings import partner_value
 from backend.services.billing.payments import activate_due_reservations, has_active_plan
 
 router = APIRouter()
@@ -215,7 +215,19 @@ def report_messages(
         rows = db.query(SelfTestMessage).filter(SelfTestMessage.test_id == test.id).order_by(SelfTestMessage.id).all()
     else:
         raise HTTPException(status_code=400, detail="Unknown report kind")
-    messages = [{"role": row.role, "content": row.content} for row in rows if row.role in ("user", "assistant")]
+    messages = []
+    for row in rows:
+        if row.role not in ("user", "assistant"):
+            continue
+        message = {"role": row.role, "content": row.content}
+        if row.role == "assistant":
+            # The teacher's stored answer is JSON; the report shows its reply, with the correction and phrase when present.
+            turn = parse_output(row.content)
+            if turn.valid:
+                message["content"] = turn.reply
+                message["feedback"] = turn.feedback
+                message["new_phrase"] = turn.new_phrase
+        messages.append(message)
     return {"messages": messages}
 
 
@@ -232,7 +244,6 @@ def evaluate_report(
     student = get_student_for_auth(db, auth, student_id)
     owner = db.get(Guardian, student.self_owner_id) if student.self_owner_id else None
     activate_due_reservations(db, owner)
-    min_messages = int(partner_value(db, "partner_min_messages_eval"))
     if owner is not None and (not has_active_plan(owner) or reserve_reached(db, owner)):
         return {"state": "plan"}
     if item_type in ("lesson", "talk"):
@@ -244,12 +255,13 @@ def evaluate_report(
         if _session_state(session) == "completed":
             return {"state": "completed"}
         turns = db.query(Message).filter(Message.session_id == session.id, Message.role == "user").count()
-        if turns < min_messages:
+        # An explicit evaluation needs at least one learner message. The configured minimum only applies to automatic processing.
+        if turns < 1:
             return {"state": "impossible"}
         session.end_status = "pending"
         session.end_attempts = 0
         db.commit()
-        finish_partner_session(db, session)
+        finish_partner_session(db, session, force=True)
         db.commit()
         return {"state": "completed" if session.end_status == "evaluated" else "failed"}
     if item_type == "test":
@@ -261,7 +273,7 @@ def evaluate_report(
         if _test_state(test) == "completed":
             return {"state": "completed"}
         turns = db.query(SelfTestMessage).filter(SelfTestMessage.test_id == test.id, SelfTestMessage.role == "user").count()
-        if turns < min_messages:
+        if turns < 1:
             return {"state": "impossible"}
         test.partner_status = "pending"
         test.partner_attempts = 0

@@ -78,8 +78,11 @@ def request_otp(body: OtpRequest, request: Request, db: DBSession = Depends(get_
     exists = db.query(Guardian).filter(Guardian.phone == phone).first() is not None
     if body.purpose == "signup" and exists:
         raise HTTPException(status_code=409, detail="This number is already registered. Sign in instead")
-    if body.purpose in ("reset", "login") and not exists:
-        # Same answer as a real code, so the form does not reveal which numbers have accounts.
+    if body.purpose == "login" and not exists:
+        # The sign-in form tells the visitor to sign up, so they know why no code arrived.
+        raise HTTPException(status_code=404, detail="This number is not registered. Sign up first")
+    if body.purpose == "reset" and not exists:
+        # Same answer as a real code, so the reset form does not reveal which numbers have accounts.
         return {"ok": True, "resend_in_seconds": 60, "expires_in_seconds": settings.otp_ttl_seconds}
     ip = request.client.host if request.client else None
     code = request_code(db, phone, ip)

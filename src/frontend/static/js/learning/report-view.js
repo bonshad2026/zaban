@@ -661,11 +661,31 @@
         view.body.replaceChildren(Z.el("p", "muted", tr("برای این گزارش گفتگویی ذخیره نشده است.")));
         return;
       }
-      view.body.replaceChildren(...data.messages.map((message) => {
+      const nodes = [];
+      data.messages.forEach((message) => {
         const line = Z.el("p", null);
         line.append(Z.el("strong", null, `${tr(message.role === "user" ? "شما" : "معلم")}: `), document.createTextNode(message.content));
-        return line;
-      }));
+        nodes.push(line);
+        if (message.role === "assistant" && message.feedback) {
+          const card = Z.el("p", "muted");
+          card.dir = "ltr";
+          card.append(
+            Z.el("strong", "", tr("جمله‌ی شما")), document.createTextNode(`: ${message.feedback.original}`), document.createElement("br"),
+            Z.el("strong", "", tr("نسخه‌ی درست‌تر")), document.createTextNode(`: ${message.feedback.better}`),
+          );
+          nodes.push(card);
+        }
+        if (message.role === "assistant" && message.new_phrase) {
+          const card = Z.el("p", "muted");
+          card.dir = "ltr";
+          card.append(
+            Z.el("strong", "", tr("عبارت تازه")), document.createTextNode(`: ${message.new_phrase.text}`), document.createElement("br"),
+            Z.el("strong", "", tr("کاربرد")), document.createTextNode(`: ${message.new_phrase.situation}`),
+          );
+          nodes.push(card);
+        }
+      });
+      view.body.replaceChildren(...nodes);
     } catch (err) {
       view.body.replaceChildren(Z.el("p", "error", err.message));
     }

@@ -199,6 +199,20 @@ def test_short_lesson_gets_no_evaluation(client, monkeypatch):
         assert session.eval_range is None and db.get(LearnerMemory, student.id) is None
 
 
+def test_explicit_end_evaluates_a_short_lesson(client, monkeypatch):
+    # The learner ended the lesson on purpose, so two learner messages are enough; the minimum is for automatic processing.
+    monkeypatch.setattr(partner_end, "complete", _fake_model(_summary(), VALID_NOTEBOOK))
+    with SessionLocal() as db:
+        student = _student(db)
+        session = _lesson(db, student, user_turns=2)
+        assert finish_partner_session(db, session, force=True) == "evaluated"
+        db.refresh(session)
+        assert session.evaluation == "A short lesson summary."
+        db.query(LearnerMemoryVersion).filter_by(student_id=student.id).delete()
+        db.query(LearnerMemory).filter_by(student_id=student.id).delete()
+        db.commit()
+
+
 
 # ---- token budget (section 13.7) ----
 

@@ -70,6 +70,8 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     Z.initLang();
+    const phone = new URLSearchParams(location.search).get("phone");
+    if (phone) $("signupPhone").value = phone;
     $("sendCodeBtn").addEventListener("click", sendCode);
     $("signupForm").addEventListener("submit", signUp);
     stopResendWait = Z.resumeResendWait($("sendCodeBtn"), $("signupResendWait"), "zaban.resend.signup");

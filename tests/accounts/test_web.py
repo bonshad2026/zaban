@@ -323,10 +323,11 @@ def test_sign_in_code_is_refused_when_wrong_or_for_an_unknown_number_with_the_sa
     assert refused.status_code == 401
     assert refused.json()["detail"] == "Invalid or expired code. Request a new one"
 
-    # A number with no account gets the same request answer and the same refusal, so nothing is revealed.
+    # A number with no account is told to sign up, so the visitor knows why no code arrived.
     unknown_phone = "09129990011"
     sent = client.post("/v1/web/user/otp/request", json={"phone": unknown_phone, "purpose": "login"})
-    assert sent.status_code == 200
+    assert sent.status_code == 404
+    assert sent.json()["detail"] == "This number is not registered. Sign up first"
     unknown = client.post("/v1/web/user/otp/login", json={"phone": unknown_phone, "code": real})
     assert unknown.status_code == 401
     assert unknown.json()["detail"] == refused.json()["detail"]

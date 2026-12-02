@@ -12,7 +12,7 @@ from backend.services.learning.evaluations import record_evaluation
 from backend.services.learning.learner_analysis import update_analysis
 from backend.services.partner.partner_levels import CRITERION_COLUMNS, apply_criteria, recent_evaluations
 from backend.services.partner.partner_notebook import NOTEBOOK_RULES, current_notebook, notebook_problems, save_notebook
-from backend.services.partner.partner_output import read_json_object
+from backend.services.partner.partner_output import read_json_object, shown_text
 from backend.services.partner.partner_policy import LEVEL_CODES
 from backend.services.partner.partner_settings import partner_value
 
@@ -28,7 +28,11 @@ class EndError(Exception):
 
 
 def transcript(messages: list[Message]) -> str:
-    return "\n".join(f"{'Student' if m.role == 'user' else 'Teacher'}: {m.content}" for m in messages[-40:])
+    # The teacher's stored answers are JSON; the judge reads their reply text, not the raw object.
+    return "\n".join(
+        f"{'Student' if m.role == 'user' else 'Teacher'}: {m.content if m.role == 'user' else shown_text(m.content)}"
+        for m in messages[-40:]
+    )
 
 
 def read_summary(text: str) -> dict:
@@ -114,7 +118,7 @@ def _run(db: DBSession, student: Student, session: TutorSession, messages: list[
     session.end_status = "evaluated"
 
 
-def finish_partner_session(db: DBSession, session: TutorSession, now: datetime | None = None) -> str:
+def finish_partner_session(db: DBSession, session: TutorSession, now: datetime | None = None, force: bool = False) -> str:
     # Runs the routine once for a finished lesson. Safe to call again: a finished lesson is skipped.
     now = now or utcnow()
     if session.status != "completed" or session.end_status in ("evaluated", "no_evaluation"):
@@ -122,7 +126,9 @@ def finish_partner_session(db: DBSession, session: TutorSession, now: datetime |
     student = db.get(Student, session.student_id)
     messages = db.query(Message).filter(Message.session_id == session.id).order_by(Message.id).all()
     learner_turns = sum(1 for m in messages if m.role == "user")
-    if learner_turns < int(partner_value(db, "partner_min_messages_eval")):
+    # The configured minimum applies to automatic processing. An explicit end or evaluation needs one learner message.
+    minimum = 1 if force else int(partner_value(db, "partner_min_messages_eval"))
+    if learner_turns < minimum:
         session.end_status = "no_evaluation"
         db.commit()
         return session.end_status

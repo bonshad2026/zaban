@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from backend.database.connection import SessionLocal
+from backend.database.models import Message, TutorSession, utcnow
 from tests.helpers_learner import demo_student, learner_login
 
 
@@ -42,3 +46,38 @@ def test_every_report_has_a_state_the_list_can_show(client):
     student = demo_student()
     items = client.get(f"/v1/students/{student.id}/reports/items").json()["items"]
     assert all(item["state"] in ("active", "completed", "unevaluated") for item in items)
+
+
+def test_report_messages_shows_the_teacher_reply_not_raw_json(client):
+    learner_login(client)
+    student = demo_student()
+    with SessionLocal() as db:
+        now = utcnow()
+        session = TutorSession(
+            student_id=student.id, duration_minutes=10, started_at=now,
+            ends_at=now + timedelta(minutes=10), status="completed", ended_at=now,
+        )
+        db.add(session)
+        db.flush()
+        db.add(Message(session_id=session.id, role="user", content="I love travel nature see"))
+        db.add(Message(
+            session_id=session.id,
+            role="assistant",
+            content='```json\n{"mode": "conversation", "reply": "Do you like nature trips?", '
+                    '"feedback": {"error_type": "word_order", "original": "I love travel nature see", '
+                    '"better": "I love traveling to see nature"}, "new_phrase": null, "target": null, '
+                    '"next_action": "ask_learner"}\n```',
+        ))
+        db.commit()
+        session_id = session.id
+    try:
+        data = client.get(f"/v1/students/{student.id}/reports/lesson/{session_id}/messages").json()
+        teacher = data["messages"][1]
+        assert teacher["content"] == "Do you like nature trips?"
+        assert "```json" not in teacher["content"]
+        assert teacher["feedback"]["better"] == "I love traveling to see nature"
+    finally:
+        with SessionLocal() as db:
+            db.query(Message).filter(Message.session_id == session_id).delete()
+            db.query(TutorSession).filter(TutorSession.id == session_id).delete()
+            db.commit()
