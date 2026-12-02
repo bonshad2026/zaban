@@ -8,7 +8,7 @@ Backend routes live in `src/backend/routes/` by area (accounts, admin, billing, 
 
 Frontend pages and page scripts are grouped by feature in `src/frontend/static/pages/` and `src/frontend/static/js/`. Shared styles, common scripts, partials and vendor assets remain in `static/`. Source runs without an editable install need `src` on `PYTHONPATH`.
 
-Documentation is organized by topic under `docs/`; automated tests are grouped by feature under `tests/`, with shared fixtures and helpers at its root.
+Documentation is organized by topic under `docs/`; start at `docs/index.md` (readable Persian version: `docs/index.html`). Automated tests are grouped by feature under `tests/`, with shared fixtures and helpers at its root.
 
 ## Setup (first time)
 

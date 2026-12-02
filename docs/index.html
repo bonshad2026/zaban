@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فهرست مستندات سایت زبان</title>
+<style>
+:root { --bg:#f7f7f5; --card:#ffffff; --text:#1d1d1f; --muted:#6b6b70; --border:#dcdcd8; --accent:#2f6fdb; --soft:#eef3fd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#16171a; --card:#1f2024; --text:#ececf0; --muted:#9a9aa3; --border:#34353b; --accent:#7aa6ff; --soft:#1b2433; } }
+:root[data-theme="dark"] { --bg:#16171a; --card:#1f2024; --text:#ececf0; --muted:#9a9aa3; --border:#34353b; --accent:#7aa6ff; --soft:#1b2433; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Tahoma, sans-serif; line-height:1.9; }
+main { max-width:920px; margin:0 auto; padding:16px 16px 64px; }
+h1 { font-size:1.5rem; margin:8px 0; }
+h2 { font-size:1.15rem; margin:32px 0 8px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+p, li { font-size:.98rem; }
+.lead { color:var(--muted); }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin:12px 0; }
+.card h3 { margin:0 0 6px; font-size:1rem; }
+.card p { margin:0; color:var(--muted); }
+a { color:var(--accent); }
+ul.docs { list-style:none; padding:0; margin:8px 0; }
+ul.docs > li { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin:8px 0; }
+ul.docs > li .what { color:var(--muted); }
+code { direction:ltr; display:inline-block; font-family:Consolas, monospace; font-size:.9em; background:var(--soft); border-radius:5px; padding:0 5px; }
+pre { direction:ltr; text-align:left; background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:10px 14px; overflow:auto; font-family:Consolas, monospace; font-size:.9rem; }
+.toc { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 16px; }
+.toc a { text-decoration:none; }
+.toc ol { margin:6px 0; padding-right:20px; }
+.note { background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin:12px 0; }
+.tag { display:inline-block; font-size:.8rem; border:1px solid var(--border); border-radius:999px; padding:0 10px; color:var(--muted); margin-inline-start:6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>فهرست مستندات سایت زبان</h1>
+<p class="lead">این صفحه نقطه‌ی ورود به همه‌ی مستندات پوشه‌ی <code>docs/</code> است. نسخه‌ی اصلی و قابل‌ویرایش هر سند همان فایل <code>.md</code> است؛ هرجا نسخه‌ی فارسی و قابل‌کلیک داشته باشیم با برچسب HTML لینک شده است. فهرست انگلیسی: <a href="index.md">index.md</a>.</p>
+
+<nav class="toc">
+  <strong>فهرست موضوعی</strong>
+  <ol>
+    <li><a href="#overview">مرور کلی</a></li>
+    <li><a href="#ops">عملیات (داکر و دیپلوی)</a></li>
+    <li><a href="#accounts">حساب‌ها</a></li>
+    <li><a href="#learning">یادگیری</a></li>
+    <li><a href="#billing">مالی و پلن</a></li>
+    <li><a href="#partner">شریک مکالمه</a></li>
+    <li><a href="#testing">تست</a></li>
+  </ol>
+</nav>
+
+<h2 id="overview">۱. مرور کلی</h2>
+<ul class="docs">
+  <li><a href="overview/site-map.md">نقشه‌ی سایت</a> <span class="tag">HTML</span> <a href="overview/site-map.html">site-map.html</a> — <span class="what">همه‌ی صفحه‌ها، گروه‌های منوی ادمین، ماژول‌های بک‌اند و جدول‌های اصلی.</span></li>
+  <li><a href="overview/architecture-phase-1.md">معماری فاز ۱</a> — <span class="what">نقشه‌ی فعلی، تناقض‌ها، ریسک‌ها، مرزهای پوشه‌ها و کارهای مرحله‌ای.</span></li>
+</ul>
+
+<h2 id="ops">۲. عملیات (داکر و دیپلوی)</h2>
+<ul class="docs">
+  <li><a href="operations/docker.md">روال اجرا روی داکر</a> — <span class="what">Build، بالا آوردن دوباره، بررسی سلامت، حالت بدون‌دانلود، پورت و بازگردانی.</span></li>
+  <li><a href="operations/deployment.md">دیپلوی روی سرور</a> — <span class="what">متغیرهای سرور، روال گام‌به‌گام دیپلوی، انتشار استیجینگ و چک‌لیست اولین استارت.</span></li>
+  <li><a href="operations/ports.md">پورت‌ها</a> — <span class="what">پورت‌های استفاده‌شده روی این کامپیوتر.</span></li>
+</ul>
+
+<div class="card">
+  <h3>روال داکر (خلاصه)</h3>
+  <p>در پوشه‌ی پروژه، به‌ترتیب:</p>
+  <pre>docker compose build app
+docker compose up -d --force-recreate app
+docker compose logs --tail 50 app</pre>
+  <p>لایه‌ی پکیج‌ها کش است، پس نیازی به <code>--no-cache</code> نیست. تغییر فایل‌های <code>src/frontend/static/</code> هم همین دو مرحله‌ی Build و Recreate را لازم دارد. برای تضمین اینکه هیچ دانلودی رخ ندهد:</p>
+  <pre>docker build --network=none -t zaban-app .
+docker compose up -d --force-recreate app</pre>
+  <p>جزئیات کامل در <a href="operations/docker.md">operations/docker.md</a>.</p>
+</div>
+
+<div class="card">
+  <h3>روال دیپلوی روی سرور (خلاصه)</h3>
+  <p>به‌ترتیب: بررسی متغیرهای محیطی (<code>ENVIRONMENT</code>، <code>SECRET_KEY</code>، <code>DATABASE_URL</code>، <code>BASE_URL</code>، <code>ADMIN_PASSWORD</code>)، بک‌آپ دیتابیس، سپس:</p>
+  <pre>docker compose build app
+docker compose up -d --force-recreate app
+docker compose logs --tail 50 app</pre>
+  <p>بعد <code>/health</code> را چک کن که <code>200</code> بدهد، وارد سایت شو و بخش‌های پنل ادمین (SMS، پرداخت، AI، قیمت‌ها و تماس) را پر کن. برای انتشار استیجینگ، بخش ۷ سند <a href="operations/deployment.md">deployment.md</a> را بخوان.</p>
+</div>
+
+<h2 id="accounts">۳. حساب‌ها</h2>
+<ul class="docs">
+  <li><a href="accounts/account-menu.md">منوی حساب و مشخصات شخصی</a> — <span class="what">هدر سایت، منوی پروفایل، زبان و تم.</span></li>
+</ul>
+
+<h2 id="learning">۴. یادگیری</h2>
+<ul class="docs">
+  <li><a href="learning/curriculum.md">برنامه‌ی درسی</a> <span class="tag">HTML</span> <a href="learning/curriculum.html">curriculum.html</a> — <span class="what">داده‌های برنامه‌ی درسی و سطوح.</span></li>
+</ul>
+
+<h2 id="billing">۵. مالی و پلن</h2>
+<ul class="docs">
+  <li><a href="billing/registration-plan-and-topup.md">ثبت‌نام، پلن ماهانه و شارژ توکن</a> <span class="tag">HTML</span> <a href="billing/registration-plan-and-topup.html">registration-plan-and-topup.html</a> — <span class="what">ثبت‌نام، پلن، رزرو پلن، شارژ توکن و گزارش مصرف.</span></li>
+</ul>
+
+<h2 id="partner">۶. شریک مکالمه</h2>
+<ul class="docs">
+  <li><a href="partner/conversation-partner.md">شریک مکالمه</a> <span class="tag">HTML</span> <a href="partner/conversation-partner.html">conversation-partner.html</a> — <span class="what">حالت‌ها، پروفایل زبان‌آموز، سیاست سطح، قرارداد خروجی و دفتر معلم.</span></li>
+  <li><a href="partner/start-prompt-sample.md">نمونه‌ی پرامپت شروع</a> — <span class="what">نمونه‌ی پرامپت جلسه.</span></li>
+  <li><a href="partner/prompt-example.html">نمونه‌ی پرامپت‌ها (HTML)</a> — <span class="what">نسخه‌ی قابل‌خواندن نمونه پرامپت‌ها.</span></li>
+</ul>
+
+<h2 id="testing">۷. تست</h2>
+<ul class="docs">
+  <li><a href="testing/po-test-plan.md">چک‌لیست تست تستر</a> <span class="tag">HTML</span> <a href="testing/po-test-plan.html">po-test-plan.html</a> — <span class="what">فهرست کارهایی که تستر انجام می‌دهد.</span></li>
+</ul>
+
+<div class="note">سند جدید را زیر <code>docs/&lt;موضوع&gt;/</code> بگذار و از همین فایل (<code>index.md</code> و <code>index.html</code>) به آن لینک بده. با تغییر رفتار، مسیر یا تصمیم‌ها، <code>HANDOFF.md</code>، <code>AGENTS.md</code> و سند موضوعی مربوطه را به‌روز کن.</div>
+</main>
+</body>
+</html>

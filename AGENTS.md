@@ -51,6 +51,8 @@ This file is for any coding agent (Claude, Codex, or others). It states the proj
 | Database columns added after first release | `ADDED_COLUMNS` in `src/backend/database/connection.py` |
 | Service settings (SMS, payment, AI, prices, contact) | `src/backend/services/settings/settings_store.py`, admin panel `static/pages/admin/admin.html` and `static/js/admin/admin.js`, endpoints in `src/backend/routes/admin/admin_ops.py` |
 | Sign-up, monthly plan, plan reservation, token top-up and usage reports | `docs/billing/registration-plan-and-topup.md` (readable copy: `docs/billing/registration-plan-and-topup.html`), `src/backend/services/billing/payments.py`, `src/backend/services/accounts/tenants.py`, `src/backend/routes/billing/billing.py` |
+| Index of every documentation file | `docs/index.md` (readable copy: `docs/index.html`) |
+| Docker runbook (build, recreate, offline build, rollback) | `docs/operations/docker.md` |
 | Deployment and server variables | `docs/operations/deployment.md` |
 | Header, profile menu, language and theme | `static/partials/header.html`, `static/css/app.css` (end of file), `static/js/common.js` (`initSiteHeader`, `initLang`, `initTheme`) |
 | Port usage on this computer | `docs/operations/ports.md` |

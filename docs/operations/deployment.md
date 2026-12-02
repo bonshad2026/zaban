@@ -2,6 +2,24 @@
 
 This is the guide for whoever deploys zaban (Liara or another server). Read it before the first start of a new version.
 
+## 0. Deployment routine (at a glance)
+
+Run these in order from the project root. Each step is explained in the sections below.
+
+1. Check the server environment: `ENVIRONMENT`, `SECRET_KEY`, `DATABASE_URL`, `BASE_URL`,
+   `ADMIN_PASSWORD` (see section 1).
+2. Back up the database (section 5).
+3. Build the image: `docker compose build app`.
+4. Recreate the container: `docker compose up -d --force-recreate app`.
+5. Watch the startup log: `docker compose logs --tail 50 app`.
+6. Check `/health` returns `200`, then open the site and go through the checks in section 4.
+7. On a new database, fill the admin panel sections from section 2.
+8. Keep the previous image so you can roll back.
+
+Static files are baked into the image, so a change under `src/frontend/static/` needs steps 3 and 4
+as well. For the local Docker runbook, see `docs/operations/docker.md`. For the shared staging
+release flow (tag, GitHub release, `devops-stage`), see section 7.
+
 ## 1. What the server needs
 
 Set these as environment variables on the server (Liara: the app's environment settings).

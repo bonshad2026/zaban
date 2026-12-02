@@ -12,6 +12,12 @@
 - The owner moved the Python packages directly to `src/backend/` and `src/frontend/`. Imports now use `backend` and `frontend`; source runs use `PYTHONPATH=src` and the app entry point is `backend.main:app`. The Dockerfile and package-data configuration use the same layout. Existing editable installations need reinstalling. The separate staging configuration (`bonshad2026/devops-stage`, `apps/zaban/app.json`) now also uses `backend.main:app` (commit `2971f7a`).
 - Frontend pages and page scripts are grouped by area under `src/frontend/static/pages/` and `src/frontend/static/js/`; shared CSS, common JavaScript, partials, images, vendor assets and the offline page remain shared. Public page URLs remain unchanged. Static syntax, import-path and referenced-asset checks passed; the owner reports tests passed and confirmed the Docker rebuild and container recreation. Basic HTTP checks passed; interactive browser checks remain unverified. Older layout notes below are historical.
 
+## Documentation index and runbooks (2026-12-02)
+
+- Added `docs/index.md` (English, canonical) and `docs/index.html` (Persian, clickable) as the single entry point to every file under `docs/`. Both group the notes by topic and link the `.md` source plus the readable `.html` where one exists. New notes go under `docs/<topic>/` and are linked from both index files.
+- Added `docs/operations/docker.md`: the Docker runbook (build, `up -d --force-recreate`, log/health checks, rebuilding after static-file changes, the `--progress=plain` way to see whether a build downloads, the guaranteed-offline `docker build --network=none -t zaban-app .` build, port changes, and data/rollback warnings).
+- `docs/operations/deployment.md` gained a "0. Deployment routine (at a glance)" section that lists the ordered server steps and points to the Docker runbook and the staging release section. `AGENTS.md` "Where to look" now links the documentation index and the Docker runbook.
+
 ## Local workspace cleanup (2026-12-02)
 
 - Removed from the working tree: the nested `devops-stage-local/` clone of `bonshad2026/devops-stage`, the `backups/` folder of pre-SQLite PostgreSQL dumps (about 5 MB, real personal data), and the empty root `zaban.db`.
