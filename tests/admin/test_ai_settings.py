@@ -81,3 +81,21 @@ def test_cost_uses_the_price_of_the_chosen_model(client):
         assert session_usage(db, "session-price-check")["tokens"] == 1_000_000
         db.delete(row)
         db.commit()
+
+
+def test_openai_reply_without_usage_is_accepted(monkeypatch):
+    # Some OpenAI-compatible services omit usage; the reply must still be usable.
+    from backend.services.integrations import ai_gateway
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "hello"}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(ai_gateway.httpx, "post", lambda *args, **kwargs: Response())
+    config = ai_gateway.AIConfig(provider="openai", api_key="key", base_url="http://example.test", model="model")
+    result = ai_gateway._openai_complete(config, "rules", [{"role": "user", "content": "hi"}], 10)
+    assert result.text == "hello"
+    assert result.input_tokens == 0 and result.output_tokens == 0

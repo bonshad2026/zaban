@@ -1,6 +1,7 @@
 # The end-of-lesson routine of the conversation partner (docs/partner/conversation-partner.md, sections 6.2, 13.7, 14.4 and 15.5).
 # The summary, the criteria, the level changes and the notebook are saved together, or none of them is saved.
 # The judging and notebook steps are shared with the self-test (services/partner_selftest.py).
+import logging
 from datetime import datetime
 
 from sqlalchemy.orm import Session as DBSession
@@ -16,10 +17,21 @@ from backend.services.partner.partner_output import read_json_object, shown_text
 from backend.services.partner.partner_policy import LEVEL_CODES
 from backend.services.partner.partner_settings import partner_value
 
+logger = logging.getLogger(__name__)
+
 # After this many failed tries the lesson is kept without an evaluation (section 13.7).
 MAX_ATTEMPTS = 3
 # The judge's reply: the criteria and a Persian summary with its strengths, weaknesses and next steps. The text is set in the admin panel.
-JUDGE_MAX_TOKENS = 1200
+JUDGE_MAX_TOKENS = 2000
+# A judge reply that breaks the JSON contract is asked for once more before the run is counted as failed.
+JUDGE_TRIES = 2
+# The code always adds this contract to the administrator's prompt, so a customized prompt cannot break the parser.
+JUDGE_CONTRACT = (
+    "\n\nReturn only one JSON object, with no text before or after it, with exactly these keys:\n"
+    '{"criteria": {"range": "A1", "accuracy": "A1", "fluency": "A1", "interaction": "A1", "coherence": "A1"}, '
+    '"summary": "..."}\n'
+    "Each criterion must be one of A1, A2, B1, B2, C1, C2. The summary must be a non-empty string."
+)
 
 
 class EndError(Exception):
@@ -47,6 +59,24 @@ def read_summary(text: str) -> dict:
     return {"criteria": {key: criteria[key] for key in CRITERION_COLUMNS}, "summary": data["summary"].strip()[:1500]}
 
 
+def read_summary_with_retry(calls: "Calls", rules: str, text: str) -> dict:
+    # A single malformed reply must not close the lesson without an evaluation; ask the judge again.
+    last: EndError | None = None
+    rules = f"{rules}{JUDGE_CONTRACT}"
+    for attempt in range(1, JUDGE_TRIES + 1):
+        result = calls(rules, text, JUDGE_MAX_TOKENS)
+        try:
+            return read_summary(result.text)
+        except EndError as error:
+            last = error
+            # Keep the reason and the start of the reply: an offline mode, a cut-off reply and plain prose look the same to the caller.
+            logger.warning(
+                "Judge reply %s/%s was rejected (%s); mode=%s stop_reason=%s text=%r",
+                attempt, JUDGE_TRIES, error, result.mode, result.stop_reason, result.text[:500],
+            )
+    raise last or EndError("summary was not written")
+
+
 class Calls:
     # Counts the tokens of every model call of one run, and records each one against the tenant.
     def __init__(self, db: DBSession, tenant: Tenant, record_id: str):
@@ -64,10 +94,20 @@ def write_notebook(calls: Calls, student: Student, db: DBSession, event: str, ma
     user = f"Current notebook:\n{current_notebook(db, student) or '(empty: this is the first update)'}\n\nNew event:\n{event}"
     # The administrator can change the writing rule; the code's rule is used when that setting is empty.
     rules = (partner_value(db, "partner_notebook_rules") or NOTEBOOK_RULES).replace("{max_words}", str(max_words))
-    for _ in range(2):
-        text = calls(rules, user, 3000).text.strip()
-        if not notebook_problems(text, max_words, student.display_name or ""):
+    problems: list[str] = []
+    for attempt in range(1, 3):
+        prompt = user
+        if problems:
+            # Tell the model what was wrong, so the second try is not the same request again.
+            prompt = f"{user}\n\nYour previous reply was refused for these reasons: {'; '.join(problems)}. Fix them and return the full notebook."
+        text = calls(rules, prompt, 3000).text.strip()
+        problems = notebook_problems(text, max_words, student.display_name or "")
+        if not problems:
             return text
+        logger.warning(
+            "Notebook reply %s/2 was refused (%s); max_words=%s text=%r",
+            attempt, "; ".join(problems), max_words, text[:500],
+        )
     raise EndError("notebook was refused twice")
 
 
@@ -100,7 +140,7 @@ def _event_text(db: DBSession, session: TutorSession, learner_turns: int, summar
 def _run(db: DBSession, student: Student, session: TutorSession, messages: list[Message], now: datetime) -> None:
     owner = db.get(Guardian, student.self_owner_id) if student.self_owner_id else None
     calls = Calls(db, db.get(Tenant, student.tenant_id), session.id)
-    summary = read_summary(calls(partner_value(db, "partner_evaluation_rules"), transcript(messages), JUDGE_MAX_TOKENS).text)
+    summary = read_summary_with_retry(calls, partner_value(db, "partner_evaluation_rules"), transcript(messages))
     window = max(int(partner_value(db, "partner_level_up_sessions")), int(partner_value(db, "partner_level_down_sessions")))
     history = recent_evaluations(db, student.id, session.id, window)
     changes = apply_criteria(db, student, session, summary["criteria"], history)
@@ -139,6 +179,7 @@ def finish_partner_session(db: DBSession, session: TutorSession, now: datetime |
         db.commit()
     except Exception:
         # Nothing from the failed run is kept. The lesson waits to be processed again, or is closed without an evaluation.
+        logger.exception("Lesson evaluation failed (session %s)", session.id)
         db.rollback()
         session.end_attempts = attempts
         session.end_status = "pending" if attempts < MAX_ATTEMPTS else "no_evaluation"

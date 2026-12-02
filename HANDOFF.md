@@ -1,5 +1,34 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Header: language in the profile menu, no public nav on phones (2026-12-02)
+
+- The language switch now sits as the first row of the signed-in profile menu (`buildAccountMenu` in `common.js`, styled by `.account-lang` in `app.css`). The header switch is hidden for signed-in people and stays for guests.
+- On phones (max 767.98 px) the public links (خانه، دمو، مشاوره، ...) and their ☰ button (`#menuToggle`, `#siteDrawer`) are hidden. The member side menu is unchanged.
+- The profile menu now also closes on a tap inside the framed member page: `shell.js` calls `Z.closeAccountMenu()` from the frame click listener. Same-document outside clicks and Escape already worked.
+- A language change in the shell now reloads the page inside the frame through the `storage` event, so the member page follows the new language.
+- Docs updated: `AGENTS.md` header bullet and `docs/accounts/account-menu.md`. JS syntax checks passed; the owner still needs to rebuild the image and check the header in a real browser on desktop and phone.
+
+## Evaluation "check your internet" message (2026-12-02)
+
+- The owner kept seeing "ارزیابی انجام نشد. اتصال اینترنت را بررسی کنید" on staging. That text is only shown when the server-side end-of-lesson routine raises an exception; the learner's own connection is irrelevant.
+- `finish_partner_session` swallowed the exception without logging it. It now logs the traceback (`Lesson evaluation failed (session ...)`), so the real cause appears in `docker compose logs app`.
+- A judge reply that breaks the JSON contract is now asked for twice (`read_summary_with_retry`, shared by lessons and self-tests) before the run counts as failed. `_openai_complete` no longer fails when an OpenAI-compatible service omits `usage`.
+- Staging logs showed `EndError: summary is not in the contract` on both tries, so the model reply is not the expected JSON (offline text, prose, or a cut-off reply). Each rejected reply now logs `mode`, `stop_reason` and the first 500 characters, so the next reproduction shows which one it is.
+- The code now appends a fixed JSON contract (`JUDGE_CONTRACT`) to the administrator's evaluation prompt, so a customized prompt cannot break the parser, and the judge limit rose from 1200 to 2000 tokens.
+- After that change the judge passed, but the next staging log showed `EndError: notebook was refused twice`. The notebook step now logs every failed check (missing heading, too long, name, number, email, link) and the reply preview, and the second try tells the model what was wrong instead of repeating the same prompt.
+- If the notebook keeps failing on formatting, the open decision is whether to keep the all-or-nothing rule (section 13.7) or follow section 14.4 and save the evaluation while keeping the previous notebook and queueing the event. Not changed yet.
+- The client message now says the evaluation could not be completed and to try again in a moment; English entries were added for all three evaluation notices.
+- Tests added: malformed judge reply retried, OpenAI reply without usage accepted. Syntax checks passed; the owner still needs to rebuild the image, reproduce, and share the logged traceback if it still fails.
+
+### Open follow-ups: evaluation token ceiling and retries (2026-12-02)
+
+- **Decision to review, not settled:** the owner suggested removing the judge's token ceiling entirely and instead telling the model in the prompt to keep the evaluation useful and short and avoid rambling. This is not implemented yet; agree the behavior before changing it.
+- **Current values in code:** `JUDGE_MAX_TOKENS = 2000` (raised from 1200), `JUDGE_TRIES = 2` (a rejected judge reply is asked once more), the notebook call uses `max_tokens=3000`, `read_summary` keeps at most 1500 characters of the summary, and the default evaluation prompt asks for about 1000 characters.
+- **Related default:** `partner_token_reserve` is 5000, which currently matches judge 2000 + notebook 3000. Raising or removing the judge ceiling means the reserve rule must be reviewed too.
+- **Why a ceiling still matters:** `max_tokens` is an upper bound, not a target, so 2000 does not by itself cost more. Removing it removes the guard against a runaway reply, and for reasoning models the reasoning tokens also count against the limit.
+- **Preferred direction if this is revisited:** make the judge ceiling an admin `AppSetting` (for example `partner_judge_max_tokens`, default 2000) rather than a code literal, and add the "concise, no rambling" instruction to the evaluation prompt. Keep `stop_reason=length` logging so a too-low ceiling is visible.
+- **Retry behavior to watch:** the judge retry only covers a reply that breaks the JSON contract; HTTP/network errors still fail the run and are logged with the traceback. Both tries record usage, so a retry costs tokens twice.
+
 ## Report transcript and explicit evaluation (2026-12-02)
 
 - The owner reported two bugs: a report's conversation showed the teacher's raw JSON instead of the reply, and pressing "evaluate" always answered that there were too few messages even after ending the lesson.

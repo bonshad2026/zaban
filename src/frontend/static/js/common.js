@@ -365,6 +365,9 @@ const Z = (() => {
     document.querySelectorAll(".lang-menu-list [data-lang]").forEach((node) => {
       node.classList.toggle("active", node.dataset.lang === lang);
     });
+    document.querySelectorAll(".account-lang-btn").forEach((node) => {
+      node.classList.toggle("active", node.dataset.lang === lang);
+    });
     paintThemeToggle();
   }
 
@@ -409,6 +412,13 @@ const Z = (() => {
 
   // Runs once per page. Pages may call it again without adding a second click handler.
   let langReady = false;
+  function setLanguage(next) {
+    try { localStorage.setItem("zaban-lang", next); } catch (_) { /* storage blocked */ }
+    applyLang(next);
+    closeLangMenu();
+    document.dispatchEvent(new Event("zaban:lang"));
+  }
+
   function initLang() {
     if (langReady) return;
     langReady = true;
@@ -417,13 +427,11 @@ const Z = (() => {
     applyLang(lang);
     // The header language menu: the list chooses Persian or English. Choosing one saves it and shows the page in that language.
     document.querySelectorAll(".lang-menu-list [data-lang]").forEach((item) => {
-      item.addEventListener("click", () => {
-        const next = item.dataset.lang;
-        try { localStorage.setItem("zaban-lang", next); } catch (_) { /* storage blocked */ }
-        applyLang(next);
-        closeLangMenu();
-        document.dispatchEvent(new Event("zaban:lang"));
-      });
+      item.addEventListener("click", () => setLanguage(item.dataset.lang));
+    });
+    // A language change made in the shell reaches the page inside the frame through storage; reload it in the new language.
+    window.addEventListener("storage", (event) => {
+      if (event.key === "zaban-lang") location.reload();
     });
   }
 
@@ -732,6 +740,21 @@ const Z = (() => {
 
     const list = el("div", "account-menu-list");
     list.setAttribute("role", "menu");
+    // The language switch is the first thing in the profile menu, before the name and the account items.
+    const langRow = el("div", "account-lang");
+    [["fa", "فارسی"], ["en", "English"]].forEach(([code, label]) => {
+      const button = el("button", "account-lang-btn", label);
+      button.type = "button";
+      button.dataset.lang = code;
+      button.classList.toggle("active", code === currentLang());
+      button.addEventListener("click", () => {
+        setLanguage(code);
+        close();
+      });
+      langRow.appendChild(button);
+    });
+    list.appendChild(langRow);
+    list.appendChild(el("div", "account-sep"));
     // On a phone the name is not beside the photo, so it leads the menu instead.
     const who = el("div", "account-menu-name d-md-none px-2 pb-2 small text-secondary");
     who.textContent = name || "";
@@ -823,6 +846,9 @@ const Z = (() => {
     const menu = buildAccountMenu(signedIn, profile.avatar, greeting);
     box.append(menu.wrap, nameNode);
     box.dataset.state = "member";
+    // Signed in, the language switch lives in the profile menu; guests keep it in the header.
+    const headerLang = document.querySelector("#siteTools .lang-menu");
+    if (headerLang) headerLang.hidden = true;
 
     onProfileSaved = (saved) => {
       nameNode.textContent = saved.name;
@@ -1152,7 +1178,7 @@ const Z = (() => {
   }
 
   return {
-    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, refreshMenu: initSiteHeader, closeSideMore, friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
+    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, refreshMenu: initSiteHeader, closeSideMore, closeAccountMenu: () => closeAccountMenu(), friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
     initSiteHeader, STATUS_FA, SUGGESTION_FA, LEVEL_FA, SESSION_FA,
   };
 })();

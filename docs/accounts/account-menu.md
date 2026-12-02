@@ -5,13 +5,15 @@ This note is for any developer or AI coding agent working on the website. It des
 ## What the user sees
 
 - **Signed out:** the header shows only the "ورود" button, linking to `/login`. The login page lists, one per line under the form: "ورود با کد پیامکی", "رمز عبور را فراموش کرده‌ام", and "ثبت‌نام".
+- **On a phone:** the public links (خانه، دمو، مشاوره، همکاری، درباره‌ی ما، تماس با ما) and their ☰ button are hidden. The header keeps the logo, the theme button, the language switch for guests, and the profile button for signed-in people.
 - **Signed in:** the header shows the signed-in person's name and a round profile button. There is no parent panel link. The button shows the profile photo, or a plain silhouette when there is none. There is no "یادگیری من" link in the top row.
 - **Second header row (signed in only):** the person's own items, filled by `initSiteHeader` from `#memberNav`. For every signed-in person: جلسه, گفتگوی آزاد, لهجه, خودت رو محک بزن, گزارش‌ها, کمک‌آموزشی, پلن و اعتبار, اطلاعات آموزشی, تعیین سطح, and «دانش‌آموزان من» once at least one adult has chosen them as a teacher. The item for the current page gets `aria-current="page"` and a filled style.
   - «جلسه» and the other learning items open the learner page (`/student`, with `?tab=` for the tab). Every signed-in person has a learner profile, so there is no separate «آموزش من» item. If a learner profile is missing, `startOwnLearning` in `common.js` first calls `POST /v1/web/user/self`, then the learner page opens.
   - «پرداخت‌ها» (adults) opens `/payments`, a plain list of the adult's payments from `GET /v1/web/billing/payments`. Learners keep their own payments tab.
   - «پلن و اعتبار» opens `/plan`. Its «خرید یا تمدید پلن» button does nothing yet; what it should do is still to be decided.
 - **Learning tabs:** the `.tabs` nav in `student.html` stays hidden (`#appView > .tabs`). The side menu is the tab menu. On the learner page an entry clicks the page's own tab button, so no reload happens, and `history.replaceState` updates `?tab=`. The entry marked `aria-current` follows the active tab (a `MutationObserver` on `.tabs`). On the free talk page the tabs are not shown, so entries are normal links to `/student?tab=…`. The payments tab has its own main-row item and is not in the side menu.
-- **Profile menu** (opens from the round button; closes on outside click or Escape):
+- **Profile menu** (opens from the round button; closes on outside click, a tap inside the framed page, or Escape):
+  - زبان / Language: the first row switches between فارسی and English. Signed in, this is the only language switch; guests keep the one in the header.
   - اطلاعات شخصی / Personal details: opens the profile dialog (`accInfoDialog`): photo, name, mobile (read-only, used to sign in), email, age and gender. Age and gender are also copied to the learner profile when it exists.
   - تغییر رمز عبور / Change password: opens the password dialog.
   - خروج / Sign out: asks for confirmation first (a thank-you line, then the question). Then it ends the sign-in on this browser (every role cookie).

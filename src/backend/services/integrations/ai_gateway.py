@@ -139,13 +139,18 @@ def _openai_complete(config: AIConfig, system_prompt: str, messages: list[dict],
                           json=_openai_body(config, system_prompt, messages, max_tokens, stream=False), timeout=60)
     response.raise_for_status()
     data = response.json()
-    text = (data["choices"][0]["message"].get("content") or "").strip()
+    choices = data.get("choices") or []
+    if not choices:
+        raise ValueError("the model returned no choices")
+    text = (choices[0].get("message", {}).get("content") or "").strip()
+    # Some OpenAI-compatible services leave usage out of the reply; the evaluation must not fail for that.
+    usage = data.get("usage") or {}
     return AIResult(
         text=text,
-        input_tokens=data["usage"]["prompt_tokens"],
-        output_tokens=data["usage"]["completion_tokens"],
+        input_tokens=int(usage.get("prompt_tokens") or 0),
+        output_tokens=int(usage.get("completion_tokens") or 0),
         mode="live",
-        stop_reason=data["choices"][0].get("finish_reason"),
+        stop_reason=choices[0].get("finish_reason"),
     )
 
 
@@ -161,7 +166,10 @@ def _openai_stream(config: AIConfig, system_prompt: str, messages: list[dict], u
                 break
             chunk = json.loads(payload)
             if chunk.get("usage"):
-                usage.update(input_tokens=chunk["usage"]["prompt_tokens"], output_tokens=chunk["usage"]["completion_tokens"])
+                usage.update(
+                    input_tokens=int(chunk["usage"].get("prompt_tokens") or 0),
+                    output_tokens=int(chunk["usage"].get("completion_tokens") or 0),
+                )
             for choice in chunk.get("choices", []):
                 piece = choice.get("delta", {}).get("content")
                 if piece:

@@ -213,6 +213,31 @@ def test_explicit_end_evaluates_a_short_lesson(client, monkeypatch):
         db.commit()
 
 
+def test_a_malformed_judge_reply_is_asked_again(client, monkeypatch):
+    # The first judge answer breaks the JSON contract; the second one is valid, so the lesson is evaluated.
+    calls = {"judge": 0}
+
+    def complete(system, messages, max_tokens=300):
+        if "ارزیابی مهارت گفتاری" in system:
+            calls["judge"] += 1
+            text = "not json" if calls["judge"] == 1 else _summary(accuracy="B1")
+        else:
+            text = VALID_NOTEBOOK
+        return AIResult(text=text, input_tokens=10, output_tokens=5, mode="live")
+
+    monkeypatch.setattr(partner_end, "complete", complete)
+    with SessionLocal() as db:
+        student = _student(db)
+        session = _lesson(db, student)
+        assert finish_partner_session(db, session) == "evaluated"
+        db.refresh(session)
+        assert session.eval_accuracy == "B1"
+        assert calls["judge"] == 2
+        db.query(LearnerMemoryVersion).filter_by(student_id=student.id).delete()
+        db.query(LearnerMemory).filter_by(student_id=student.id).delete()
+        db.commit()
+
+
 
 # ---- token budget (section 13.7) ----
 

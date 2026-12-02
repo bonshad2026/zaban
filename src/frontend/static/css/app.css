@@ -419,6 +419,10 @@ button.account-item { display: block; width: 100%; text-align: start; background
 .account-menu-list button.account-item:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-dark); }
 button.account-item.danger { color: var(--bad); }
 .account-menu-list .account-item.danger:hover:not(:disabled) { background: var(--bad-soft); color: var(--bad); }
+/* The language switch at the top of the profile menu: Persian and English side by side. */
+.account-lang { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.account-lang-btn { border: 0; background: transparent; color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+.account-lang-btn.active { background: var(--accent-soft); color: var(--accent-dark); font-weight: 700; }
 .account-sep { height: 1px; margin: 6px 4px; background: var(--border); }
 /* Account dialogs: personal details and password */
 dialog.account-dialog { width: min(480px, calc(100% - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); color: var(--text); box-shadow: var(--shadow); }
@@ -1126,6 +1130,8 @@ html[dir="ltr"] #menuRow { order: 2; }
 @media (max-width: 767.98px) {
   /* The three-line button sits right beside the profile photo, not in the middle of the row. */
   #menuRow { position: relative; flex: 0 0 auto; }
+  /* On a phone the public links (home, demo, consult, ...) are not shown at all. */
+  #menuToggle, #siteDrawer { display: none !important; }
   html[dir="rtl"] #siteTools { margin-left: auto !important; }
   html[dir="ltr"] #menuRow { margin-left: auto !important; }
   .header-nav.is-open {
