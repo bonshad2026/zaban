@@ -4,7 +4,7 @@ This is the guide for whoever deploys zaban (Liara or another server). Read it b
 
 ## 1. What the server needs
 
-Set these as environment variables on the server (Liara: the app's environment settings). Optional development-only demo variables are listed below.
+Set these as environment variables on the server (Liara: the app's environment settings).
 
 | Variable | Value | Note |
 |---|---|---|
@@ -18,7 +18,7 @@ Set these as environment variables on the server (Liara: the app's environment s
 | `ZABAN_PORT` | `8020` | Only for Docker Compose. |
 | `CONVERSATION_ALLOWED_ORIGINS` | comma-separated HTTP(S) origins | Only if another website calls the conversation API from a browser; origins cannot include paths. |
 
-`ENVIRONMENT` accepts `development` or `production`. Optional legacy demo variables `ZABAN_DEMO_API_KEY`, `ZABAN_DEMO_PARENT_PHONE`, and `ZABAN_DEMO_PARENT_PASSWORD` are used only for development seed data. Do not set them in production. Their names do not imply child accounts.
+`ENVIRONMENT` accepts `development` or `production`.
 
 Docker Compose overrides `DATABASE_URL` from `.env` with its persistent SQLite volume path. For direct local execution, set `BASE_URL` to the actual public address and port, for example `http://127.0.0.1:8010`; `.env` is loaded by Compose, not automatically by a direct Python run.
 
@@ -73,6 +73,6 @@ The `Release and request staging deployment` GitHub Actions workflow runs when a
 
 Set the `DEVOPS_STAGE_TOKEN` Actions secret in this repository to a token permitted to dispatch workflows to `devops-stage`. The workflow only requests deployment; a successful dispatch does not mean that deployment succeeded. Check the deploy workflow in `devops-stage` for the result. If dispatch fails after the release is published, rerun the deployment from `devops-stage` with project `zaban` and the tag version.
 
-The shared stage must first include the Zaban integration: Python 3.13 support, its app configuration, and persistent storage. For SQLite, create a persistent `zaban` disk mounted at `/data/zaban` and set `ZABAN__DATABASE_URL=sqlite:////data/zaban/zaban.db`. Run only one Zaban process against this database. The app runs `uvicorn backend.main:app --host 127.0.0.1 --port <app-port>`, with `/zaban` stripped by the proxy and `BASE_URL` set to the full public URL ending in `/zaban`. Set production secrets and the database URL in the stage environment, never in the release archive. The stage records the version in `deploy.lock.json` after its first successful deployment.
+The shared stage must first include the Zaban integration: Python 3.13 support, its app configuration, and persistent storage. For SQLite, create a persistent `zaban` disk mounted at `/data/zaban` and set `ZABAN__DATABASE_URL=sqlite:////data/zaban/zaban.db`. Run only one Zaban process against this database. The app runs `uvicorn backend.main:app --host 127.0.0.1 --port <app-port>`, with `/zaban` stripped by the proxy and `BASE_URL` set to the full public URL ending in `/zaban`. The stage app config `apps/zaban/app.json` must keep `entry` at `backend.main:app`; a stale `zaban.main:app` makes the Zaban child process crash and `/zaban` return 502. Set production secrets and the database URL in the stage environment, never in the release archive. The stage records the version in `deploy.lock.json` after its first successful deployment.
 
 Configure and verify the stage integration before pushing the first release tag; publishing a tag alone cannot add Python support or provision persistent storage.

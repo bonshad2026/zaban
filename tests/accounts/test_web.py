@@ -1,5 +1,4 @@
 import os
-import secrets
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
@@ -11,20 +10,9 @@ from backend.database.models import LearnerDetails, OtpCode, Student, utcnow
 from backend.services.accounts.otp import normalize_phone
 from backend.services.accounts.passwords import hash_password, verify_password
 from backend.services.integrations.sms import dev_outbox
+from tests.helpers_learner import PARENT_PASSWORD, PARENT_PHONE
 
-# Values come from conftest.py, which generates them for each test run.
-PARENT_PHONE = os.environ["ZABAN_DEMO_PARENT_PHONE"]
-PARENT_PASSWORD = os.environ["ZABAN_DEMO_PARENT_PASSWORD"]
 ADULT_PASSWORD = "test-adult-pass-123"
-STUDENT_USERNAME = os.environ["ZABAN_DEMO_STUDENT_USERNAME"]
-STUDENT_PASSWORD = os.environ["ZABAN_DEMO_STUDENT_PASSWORD"]
-OTHER_PARENT_PHONE = "09121112233"
-NEW_CHILD_USERNAME = "web-test-child"
-
-
-def _demo_student_id() -> str:
-    with SessionLocal() as db:
-        return db.query(Student).filter(Student.username == STUDENT_USERNAME).one().id
 
 
 def _sms_code(phone: str) -> str:
@@ -76,10 +64,6 @@ def _buy_plan(client) -> None:
     assert admin.post("/v1/admin/api/login", json={"password": os.environ["ADMIN_PASSWORD"]}).status_code == 200
     decided = admin.post(f"/v1/admin/api/payments/{payment_id}/decision", json={"ok": True})
     assert decided.json()["status"] == "confirmed"
-
-
-def _student_login(client, password: str = STUDENT_PASSWORD, username: str = STUDENT_USERNAME):
-    return client.post("/v1/web/student/login", json={"username": username, "password": password})
 
 
 def test_password_hash_round_trip():
@@ -290,7 +274,8 @@ def test_logout_everywhere_ends_adult_and_learner_sessions(client):
 
 
 def test_logout_clears_access(client):
-    _student_login(client)
+    _adult_login(client, "09129990055", "Logout Learner")
+    assert client.get("/v1/web/me").status_code == 200
     client.post("/v1/web/logout")
     assert client.get("/v1/web/me").status_code == 401
 

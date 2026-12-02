@@ -18,7 +18,7 @@ from backend.conversation import models as conversation_models  # noqa: F401  (r
 from backend.conversation.api import router as conversation_router
 from backend.database.connection import Base, SessionLocal, add_missing_columns, engine
 from backend.routes.learning.reports import router as reports_router
-from backend.seed import ensure_default_plan, seed_demo_accounts, seed_demo_plans, seed_demo_tenant
+from backend.seed import ensure_default_plan
 from backend.routes.learning.placement_web import router as placement_router
 from backend.services.learning.placement_test import ensure_bank as ensure_placement_bank
 from backend.routes.public.public import router as public_router
@@ -53,11 +53,8 @@ async def lifespan(_: FastAPI):
         seed_phrase_library(db)
     if settings.environment == "development":
         with SessionLocal() as db:
-            tenant = seed_demo_tenant(db, settings.demo_api_key)
-            seed_demo_plans(db)
             ensure_default_plan(db)
             ensure_placement_bank(db)
-            seed_demo_accounts(db, tenant, settings)
     yield
 
 

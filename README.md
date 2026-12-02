@@ -47,13 +47,9 @@ docker compose up -d --force-recreate app
 
 The app is then at http://127.0.0.1:8020 (or the port set by `ZABAN_PORT`).
 
-### Demo accounts (optional, development only)
+### Testing without an AI key
 
-To create demo accounts for testing, fill these values in `.env` and restart:
-`ZABAN_DEMO_API_KEY`, `ZABAN_DEMO_PARENT_PHONE`, and optionally `ZABAN_DEMO_PARENT_PASSWORD`.
-The key creates a demo tenant; adding the phone creates a demo adult, with a password only if supplied. These legacy variable names do not create child accounts. Never fill these in production.
-
-Without a key the app runs in **offline mode**, so the whole flow can be tested for free. The `mode` field in the API shows `live` or `offline`.
+Without an AI key the app runs in **offline mode**, so the whole flow can be tested for free. The `mode` field in the API shows `live` or `offline`. Configure the AI key in the admin panel to switch to live replies.
 
 ## Accounts
 
@@ -143,10 +139,9 @@ The owner runs tests; see `HANDOFF.md` for the latest reported status.
 ## Production
 
 - Set `ENVIRONMENT=production` and a real `SECRET_KEY`. The app refuses to start without it.
-- Leave every `ZABAN_DEMO_*` value empty.
 - Use HTTPS, so cookies are sent only over secure connections.
 - Fill `ADMIN_PASSWORD` and `BASE_URL` (the https address, with the path if the site is not at the root of its domain) in `.env`. Then enter the SMS key, the payment gateway (zarinpal) with its merchant ID, and the AI key in the admin panel. The full list is in `.env.example`.
-- Save `.env` as UTF-8 without a BOM. The tests set their own values, so the demo lines are needed only for local demo accounts.
+- Save `.env` as UTF-8 without a BOM. The tests set their own values.
 
 ## Running under a path on a shared domain
 

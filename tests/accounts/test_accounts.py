@@ -3,9 +3,9 @@ import os
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from tests.helpers_learner import learner_login
+from tests.helpers_learner import TEST_API_KEY, learner_login
 
-DEMO = {"X-API-Key": os.environ["ZABAN_DEMO_API_KEY"]}
+DEMO = {"X-API-Key": TEST_API_KEY}
 
 
 def test_learner_chooses_an_accent_and_the_lesson_prompt_uses_it(client):

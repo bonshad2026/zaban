@@ -1,11 +1,10 @@
-import os
-
 from backend.database.connection import SessionLocal
 from backend.database.models import Tenant
 from backend.database.models import LearnerDetails, Student
 from backend.services.learning.progress import cefr_from_score, progress_status
+from tests.helpers_learner import TEST_API_KEY
 
-DEMO = {"X-API-Key": os.environ["ZABAN_DEMO_API_KEY"]}
+DEMO = {"X-API-Key": TEST_API_KEY}
 
 
 def _create_student(client, external_id: str = "student-001") -> str:
@@ -108,7 +107,7 @@ def test_quota_exhaustion_blocks_new_lessons(client):
     _complete_profile(student_id)
 
     with SessionLocal() as db:
-        tenant = db.query(Tenant).filter(Tenant.name == "Demo Tenant").one()
+        tenant = db.query(Tenant).filter(Tenant.name == "Test Tenant").one()
         original_quota = tenant.quota_tokens
         tenant.quota_tokens = tenant.used_tokens
         db.commit()
@@ -117,7 +116,7 @@ def test_quota_exhaustion_blocks_new_lessons(client):
         assert response.status_code == 402
     finally:
         with SessionLocal() as db:
-            tenant = db.query(Tenant).filter(Tenant.name == "Demo Tenant").one()
+            tenant = db.query(Tenant).filter(Tenant.name == "Test Tenant").one()
             tenant.quota_tokens = original_quota
             db.commit()
 

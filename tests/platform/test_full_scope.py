@@ -5,17 +5,15 @@ import pytest
 
 from backend.database.connection import SessionLocal
 from backend.database.models import Guardian, PlanReservation
-from tests.helpers_learner import learner_login, self_student
+from tests.helpers_learner import PARENT_PASSWORD, PARENT_PHONE, TEST_API_KEY, learner_login, self_student
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
-PARENT_PHONE = os.environ["ZABAN_DEMO_PARENT_PHONE"]
-PARENT_PASSWORD = os.environ["ZABAN_DEMO_PARENT_PASSWORD"]
-API_KEY = os.environ["ZABAN_DEMO_API_KEY"]
+API_KEY = TEST_API_KEY
 
 
 @pytest.fixture(autouse=True)
 def _keep_the_demo_plan_as_seeded(client):
-    # The tests in this file pay for extra plans with the demo adult. A plan bought while the demo plan is running
+    # The tests in this file pay for extra plans with the test adult. A plan bought while the test plan is running
     # is booked for the period after it, so the booking and the plan's dates are put back after every test here.
     with SessionLocal() as db:
         guardian = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
@@ -260,8 +258,8 @@ def _parent_payment(client, monkeypatch, sent: list):
     from backend.services.billing import payments as payments_module
     from backend.services.settings.settings_store import PAYMENT_PROVIDER_KEY, ZARINPAL_MERCHANT_KEY, set_setting
 
-    # The demo adult already has an active plan, so it has to use up its tokens before it can buy again.
-    # The tokens are restored once the purchase has been requested, so the other tests keep their demo plan.
+    # The test adult already has an active plan, so it has to use up its tokens before it can buy again.
+    # The tokens are restored once the purchase has been requested, so the other tests keep their test plan.
     with SessionLocal() as db:
         guardian = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
         spent_before = guardian.plan_tokens_used

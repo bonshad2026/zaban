@@ -40,16 +40,10 @@ def test_invalid_configuration_is_rejected_without_exposing_values(monkeypatch, 
     assert value not in str(error.value)
 
 
-def test_secret_key_presence_and_legacy_demo_configuration(monkeypatch):
+def test_secret_key_presence(monkeypatch):
     monkeypatch.delenv("SECRET_KEY", raising=False)
-    monkeypatch.setenv("ZABAN_DEMO_API_KEY", "demo-key")
-    monkeypatch.setenv("ZABAN_DEMO_PARENT_PHONE", "09120000001")
-    monkeypatch.setenv("ZABAN_DEMO_PARENT_PASSWORD", "demo-password")
     settings = load_settings()
     assert not settings.secret_key_configured
     assert settings.secret_key
-    assert (settings.demo_api_key, settings.demo_parent_phone, settings.demo_parent_password) == (
-        "demo-key", "09120000001", "demo-password"
-    )
     monkeypatch.setenv("SECRET_KEY", "configured-key")
     assert load_settings().secret_key_configured

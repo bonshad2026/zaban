@@ -3,10 +3,9 @@ import os
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from tests.helpers_learner import PARENT_PASSWORD, PARENT_PHONE
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
-PARENT_PHONE = os.environ["ZABAN_DEMO_PARENT_PHONE"]
-PARENT_PASSWORD = os.environ["ZABAN_DEMO_PARENT_PASSWORD"]
 
 
 def test_admin_lists_a_sign_in_and_ending_it_signs_that_device_out(client):

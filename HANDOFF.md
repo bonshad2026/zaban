@@ -9,8 +9,20 @@
 
 ## Source layout (2026-12-01)
 
-- The owner moved the Python packages directly to `src/backend/` and `src/frontend/`. Imports now use `backend` and `frontend`; source runs use `PYTHONPATH=src` and the app entry point is `backend.main:app`. The Dockerfile and package-data configuration use the same layout. Existing editable installations need reinstalling; the separate staging deployment configuration must also use the new entry point before deployment.
+- The owner moved the Python packages directly to `src/backend/` and `src/frontend/`. Imports now use `backend` and `frontend`; source runs use `PYTHONPATH=src` and the app entry point is `backend.main:app`. The Dockerfile and package-data configuration use the same layout. Existing editable installations need reinstalling. The separate staging configuration (`bonshad2026/devops-stage`, `apps/zaban/app.json`) now also uses `backend.main:app` (commit `2971f7a`).
 - Frontend pages and page scripts are grouped by area under `src/frontend/static/pages/` and `src/frontend/static/js/`; shared CSS, common JavaScript, partials, images, vendor assets and the offline page remain shared. Public page URLs remain unchanged. Static syntax, import-path and referenced-asset checks passed; the owner reports tests passed and confirmed the Docker rebuild and container recreation. Basic HTTP checks passed; interactive browser checks remain unverified. Older layout notes below are historical.
+
+## Local workspace cleanup (2026-12-02)
+
+- Removed from the working tree: the nested `devops-stage-local/` clone of `bonshad2026/devops-stage`, the `backups/` folder of pre-SQLite PostgreSQL dumps (about 5 MB, real personal data), and the empty root `zaban.db`.
+- `.gitignore` now also ignores `devops-stage-local/`; it already ignores `backups/` and `*.db`. `.dockerignore` now excludes `backups` and `devops-stage-local` so local build contexts stay small and personal data never leaves the machine through Docker.
+
+## Demo account seeding removed (2026-12-02)
+
+- Removed the whole demo-account feature: the legacy demo-identity environment variables, the `Settings` demo fields, the demo tenant/adult seed functions, the sample demo plans and the standalone demo-data script. No demo account, password or API key is defined anywhere in the app or in `.env.example`.
+- The app no longer seeds any account data at startup. `tests/conftest.py` creates a plain test tenant and adult once per session (see `tests/helpers_learner.py`); this is test setup, not app behavior.
+- Removed the last demo-named test variables too: `tests/conftest.py` no longer sets `ZABAN_DEMO_STUDENT_USERNAME` / `ZABAN_DEMO_STUDENT_PASSWORD`, and `tests/accounts/test_web.py` no longer reads them. The old `test_logout_clears_access` depended on the removed demo student sign-in; it now signs in a normal test adult, checks `/v1/web/me` is `200`, logs out and checks it becomes `401`.
+- Checked locally: `pytest --collect-only` collects 340 tests with no import errors, and `tests/accounts/test_web.py tests/accounts/test_accounts.py` passed (27 passed). Not yet verified: the owner runs the full test suite.
 
 ## Earlier backend organization (historical)
 
@@ -22,9 +34,10 @@
 - The owner wants a staged architecture cleanup across configuration, backend, frontend, database, static assets, and deployment. First present and agree on priorities; carry out changes one phase at a time. Existing behavior can change when a simpler, better design warrants it, but substantial redesigns can be deferred and behavioral decisions must be agreed with the owner.
 - Organize the code and folders so frontend, backend, APIs, database, configuration, and deployment have clear responsibilities and are easy to find. Apply these boundaries throughout future development, without adding unnecessary complexity.
 - Avoid scattered hard-coded values and duplicated rules: define shared, changeable values and behavior in an appropriate single source of truth. Check code, configuration, and documentation for contradictions as the project evolves.
+- The owner does not want configurable values defined as static literals in the source. Server-level values (base URL, database URL, secrets) come from the environment and are listed in `docs/operations/deployment.md`; service values (SMS/payment/AI keys, prices, contact details) are set in the admin panel and stored in `AppSetting`. When a value must be shared, define it once in the layer that owns it instead of repeating a literal.
 - Keep agent instructions and project documentation concise, accurate, and organized by topic so an agent can understand and verify site behavior with minimal token use. Update the relevant authoritative documents alongside changes.
 - Architecture phase 1 is documented in `docs/overview/architecture-phase-1.md`: current map, confirmed contradictions, risks requiring verification, proposed folder boundaries, staged work and owner decisions. It is a static review, not proof of runtime or deployment state.
-- Configuration phase: retained the existing development-only demo variable names for compatibility; centralized CORS configuration and positive TTL, environment and HTTP URL validation in `config.py`, changed the unset `BASE_URL` default to local Docker port 8020, and aligned `.env.example`, deployment, ports and README guidance. Production environments must explicitly set their public `BASE_URL`; direct port 8010 runs must set it accordingly. `tests/platform/test_config.py` was included in the owner's full run; see the recorded result below. Migration and API restructuring remain later phases.
+- Configuration phase: centralized CORS configuration and positive TTL, environment and HTTP URL validation in `config.py`, changed the unset `BASE_URL` default to local Docker port 8020, and aligned `.env.example`, deployment, ports and README guidance. Production environments must explicitly set their public `BASE_URL`; direct port 8010 runs must set it accordingly. `tests/platform/test_config.py` was included in the owner's full run; see the recorded result below. Migration and API restructuring remain later phases.
 - The owner requested physical separation of frontend, backend and database code inside `src`, and organization by feature across frontend and backend. Keep public URLs and existing data safe, document actual paths, and verify package installation and release assets when changing layout.
 - Earlier layout and test results below are historical; use the source-layout and test-status sections at the top for the current paths and latest reported result.
 - An earlier editable installation attempt with `--no-build-isolation` failed because `.venv` lacked `setuptools`; no dependencies were downloaded. Package build and editable install still require validation when the build dependency is locally available or the owner authorizes a download.
@@ -54,7 +67,7 @@ Date: 2026-12-01 (updated after the plan, token top-up and sign-up work)
 ## Repositories and local state
 
 - Zaban repository: `C:\My Job\zaban`, GitHub `bonshad2026/zaban`.
-- DevOps Stage is a separate Git repository cloned at `C:\My Job\zaban\devops-stage-local`, GitHub `bonshad2026/devops-stage`. It appears as an untracked directory in Zaban; never add it to the Zaban repository.
+- DevOps Stage is a separate Git repository on GitHub (`bonshad2026/devops-stage`) that holds the Liara deployment configuration. It must never be added to this project; clone it outside this tree when a deployment change is needed. The old nested clone at `C:\My Job\zaban\devops-stage-local` was removed on 2026-12-02.
 - Zaban local `main`, remote `main`, and remote `develop` were at `8057dff` when this handoff was written. Check current status and remote refs before further work.
 - DevOps local `main` was clean; its remote deploy workflow updates `deploy.lock.json` after a successful deployment, so fetch and inspect before changing it.
 
@@ -65,13 +78,13 @@ Date: 2026-12-01 (updated after the plan, token top-up and sign-up work)
 - Zaban release workflow `.github/workflows/release.yml` packages a tagged release and dispatches deployment to DevOps. Tag `v0.1.1` was pushed; the Zaban release workflow succeeded and DevOps deployment run 46620683337 completed successfully. The user reported the page loads.
 - SQLite data is on the persistent disk; it should be backed up consistently, and the staging setup runs a single Zaban process. Do not migrate or delete data without explicit authorization.
 
-## Current issue and uncommitted fix
+## Staging 502 fix (2026-12-02)
 
-- The user reported a broken page layout after deployment; the screenshot indicated Bootstrap was not applied.
-- Root cause identified in code: HTML served with base path `/zaban` correctly prefixes the `href`, but `common.js` switches the stylesheet using unprefixed `data-rtl` / `data-ltr`, causing the browser to request Bootstrap from the wrong path.
-- Local uncommitted changes in `src/zaban/base.py` add those two attributes to the HTML prefixing regex. `tests/platform/test_base_path.py` has matching checks for both a base path and no base path. The user was told the related tests passed; verify the test result independently before relying on it if needed.
-- These changes are only local, on `main`, and have not been committed or deployed. Before further changes, inspect `git status` and diffs, preserve the user's work, and work through an appropriate feature branch. After explicit approval, integrate, tag a new version, and verify both release/deploy actions and the real browser behavior.
-- The fix touches backend code rather than static files; no static asset version bump is needed for this specific patch. Test the language switch for both Persian and English under `/zaban` after deployment.
+- The user reported `GET http://stage.tibasoft.ir/zaban/` returning 502 Bad Gateway after the latest `main` deployment. The Liara deploy log shows the build, push and release all succeeded, so the failure was at container runtime, not in the build.
+- Root cause: Zaban's source moved to `src/backend/` and its entry point is now `backend.main:app`, but the separate DevOps Stage config (`bonshad2026/devops-stage`, `apps/zaban/app.json`) still had `"entry": "zaban.main:app"`. The launcher ran `uvicorn zaban.main:app`, which cannot import that (missing) module, so the Zaban child process crashed and Nginx returned 502 for `/zaban/` while the dashboard at `/` still served.
+- Fix: DevOps Stage commit `2971f7a` set `apps/zaban/app.json` `entry` to `backend.main:app`; it is pushed to `main` of `bonshad2026/devops-stage`.
+- Pending: re-run the DevOps deploy workflow (Actions > deploy > `main`, project `zaban`, version `0.1.3`) so the image rebuilds, then confirm `/zaban/` returns 200. Zaban release `v0.1.3` already contains the correct `src/backend` layout.
+- Earlier Bootstrap/base-path issue (historical): HTML under `/zaban` did not prefix the `data-rtl` / `data-ltr` stylesheet URLs; fixed in the base-path prefixing used by `src/backend/base.py`, with checks in `tests/platform/test_base_path.py`. Re-verify the language switch on the deployment.
 
 ## Reminder
 
@@ -96,7 +109,7 @@ The branch and deployment status in this historical section describe the earlier
 
 - Branch: `feature/zaban-work-2026-12-01-2`, created from `main`. `main` and `develop` were both at `b36318d` locally and on the remote when this was written.
 - Everything is uncommitted. Nothing was committed, pushed, tagged or deployed. The user has not authorized any of those.
-- `devops-stage-local/` is a separate repository and must stay out of the Zaban repository.
+- The separate DevOps deployment repository must stay out of the Zaban repository.
 - Use `git status` and `git diff` before continuing; the user works in the same tree.
 
 ## Agreed business rules (final)
@@ -156,7 +169,7 @@ These are the rules the user confirmed. They are implemented; do not change them
 
 ## Branch
 
-`feature/zaban-work-2026-12-01-2`, created from `main` (`b36318d`). Everything is uncommitted and unstaged. `devops-stage-local/` is a separate repository and must stay untracked.
+`feature/zaban-work-2026-12-01-2`, created from `main` (`b36318d`). Everything is uncommitted and unstaged. The separate DevOps deployment repository must stay untracked.
 
 ## How the user wants to work from here (persist these)
 

@@ -1,8 +1,9 @@
 import os
 
+from tests.helpers_learner import TEST_API_KEY
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
-DEMO = {"X-API-Key": os.environ["ZABAN_DEMO_API_KEY"]}
+DEMO = {"X-API-Key": TEST_API_KEY}
 
 
 def _admin(client) -> None:

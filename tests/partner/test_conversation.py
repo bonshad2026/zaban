@@ -1,4 +1,3 @@
-import os
 from datetime import timedelta
 
 from backend.conversation import service
@@ -6,8 +5,9 @@ from backend.conversation.models import ConvMessage, ConvPrompt, Conversation
 from backend.database.connection import SessionLocal
 from backend.database.models import LearnerDetails, Student, utcnow
 from backend.services.settings.settings_store import PROMPT_TOKEN_TTL_KEY, set_setting
+from tests.helpers_learner import TEST_API_KEY
 
-DEMO = {"X-API-Key": os.environ["ZABAN_DEMO_API_KEY"]}
+DEMO = {"X-API-Key": TEST_API_KEY}
 
 
 def _ready_student(client, external_id: str) -> str:

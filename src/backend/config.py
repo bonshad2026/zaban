@@ -15,10 +15,6 @@ class Settings:
     web_session_ttl_seconds: int
     # How long an SMS code stays valid, in seconds.
     otp_ttl_seconds: int
-    # Demo values are read from the environment only. Nothing is stored in the code.
-    demo_api_key: str | None
-    demo_parent_phone: str | None
-    demo_parent_password: str | None
     # Password for the admin page (/admin). Without it the admin page refuses every sign-in.
     admin_password: str | None
     # The full public address of this site, for example https://example.com/zaban. It is used for every link and the payment return address.
@@ -80,9 +76,6 @@ def load_settings() -> Settings:
         session_token_ttl_seconds=_positive_seconds("SESSION_TOKEN_TTL", 900),
         web_session_ttl_seconds=_positive_seconds("WEB_SESSION_TTL", 43200),
         otp_ttl_seconds=_positive_seconds("OTP_TTL_SECONDS", 60),
-        demo_api_key=os.getenv("ZABAN_DEMO_API_KEY") or None,
-        demo_parent_phone=os.getenv("ZABAN_DEMO_PARENT_PHONE") or None,
-        demo_parent_password=os.getenv("ZABAN_DEMO_PARENT_PASSWORD") or None,
         admin_password=os.getenv("ADMIN_PASSWORD") or None,
         public_base_url=public_base_url,
         base_path=urlparse(public_base_url).path.rstrip("/"),
