@@ -30,6 +30,7 @@ const Lesson = (() => {
     pendingSend: false,
     base: "",
     lastError: "",
+    requestingMic: false,
     endsAt: 0,
     tickTimer: null,
     onEnded: null,
@@ -355,7 +356,7 @@ const Lesson = (() => {
     }
     if (S.phase !== "ended") {
       setPhase("your_turn");
-      if ($("autoListen").checked) startRecording();
+      if ($("autoListen").checked) startRecording(false);
     }
   }
 
@@ -375,9 +376,38 @@ const Lesson = (() => {
     submit($("msgInput").value.trim());
   }
 
-  function startRecording() {
-    if (!SpeechRec || S.phase !== "your_turn") return;
+  async function startRecording(userInitiated) {
+    if (!SpeechRec || S.phase !== "your_turn" || S.requestingMic) return;
     S.lastError = "";
+    if (!window.isSecureContext) {
+      S.lastError = Z.pick(
+        "دسترسی به میکروفون ممکن نشد. برای راهنما روی میکروفون بزنید یا تایپ کنید.",
+        "The microphone could not be used. Press the microphone for help, or type instead.",
+      );
+      render();
+      if (userInitiated) Z.micHelp("insecure", () => startRecording(true));
+      return;
+    }
+    // On a touch screen the recognizer must start inside the tap, so it asks for permission itself.
+    if (!Z.isTouchScreen) {
+      S.requestingMic = true;
+      let permission;
+      try {
+        permission = await Z.micPermission();
+      } finally {
+        S.requestingMic = false;
+      }
+      if (!permission.ok) {
+        S.lastError = Z.pick(
+          "دسترسی به میکروفون ممکن نشد. برای راهنما روی میکروفون بزنید یا تایپ کنید.",
+          "The microphone could not be used. Press the microphone for help, or type instead.",
+        );
+        render();
+        if (userInitiated) Z.micHelp(permission.reason, () => startRecording(true));
+        return;
+      }
+      if (S.phase !== "your_turn") return;
+    }
     const rec = new SpeechRec();
     rec.lang = Accents.current;
     $("msgInput").dir = "ltr";
@@ -392,10 +422,18 @@ const Lesson = (() => {
       render();
     };
     rec.onerror = (event) => {
-      if (event.error === "network") S.lastError = Z.tr("اینترنت شما قطع است. وضعیت اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.");
-      else if (event.error === "not-allowed") S.lastError = Z.tr("مرورگر اجازه‌ی استفاده از میکروفون را نداده است.");
-      else if (event.error === "no-speech") S.lastError = Z.tr("صدایی شنیده نشد. دوباره میکروفون را بزن.");
-      else if (event.error !== "aborted") S.lastError = Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی.");
+      if (event.error === "network") {
+        S.lastError = Z.tr("اینترنت شما قطع است. وضعیت اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.");
+        if (userInitiated) Z.micHelp("network", () => { if (S.phase === "your_turn") startRecording(true); });
+      } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        S.lastError = Z.tr("مرورگر اجازه‌ی استفاده از میکروفون را نداده است.");
+        if (userInitiated) Z.micHelp("denied", () => { if (S.phase === "your_turn") startRecording(true); });
+      } else if (event.error === "no-speech") S.lastError = Z.tr("صدایی شنیده نشد. دوباره میکروفون را بزن.");
+      else if (event.error === "audio-capture") {
+        S.lastError = Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی.");
+        if (userInitiated) Z.micHelp("no-device", () => { if (S.phase === "your_turn") startRecording(true); });
+      } else if (event.error !== "aborted") S.lastError = Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی.");
+      render();
     };
     rec.onend = () => {
       S.recognizer = null;
@@ -432,7 +470,7 @@ const Lesson = (() => {
 
   function toggleMic() {
     if (S.phase === "recording") S.recognizer.stop();
-    else if (S.phase === "your_turn") startRecording();
+    else if (S.phase === "your_turn") startRecording(true);
   }
 
   async function endLesson(automatic, customNote) {
@@ -569,7 +607,13 @@ const Lesson = (() => {
 
   function init({ onEnded }) {
     S.onEnded = onEnded;
-    if (!SpeechRec) {
+    if (!window.isSecureContext) {
+      $("voiceNotice").textContent = Z.pick(
+        "میکروفون فقط روی نشانی امن (https) کار می‌کند. این صفحه با http باز شده است؛ برای صحبت کردن، سایت را با https باز کنید. تایپ همچنان کار می‌کند.",
+        "The microphone only works on a secure page (https). This page was opened over http; open the site with https to speak. Typing still works.",
+      );
+      Z.show($("voiceNotice"), true);
+    } else if (!SpeechRec) {
       $("voiceNotice").textContent = Z.tr("این مرورگر میکروفون ندارد. از Chrome یا Edge استفاده کنید. تایپ همچنان کار می‌کند.");
       Z.show($("voiceNotice"), true);
     }

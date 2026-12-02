@@ -40,6 +40,8 @@ Set these as environment variables on the server (Liara: the app's environment s
 
 Docker Compose overrides `DATABASE_URL` from `.env` with its persistent SQLite volume path. For direct local execution, set `BASE_URL` to the actual public address and port, for example `http://127.0.0.1:8010`; `.env` is loaded by Compose, not automatically by a direct Python run.
 
+The microphone (browser speech recognition and `getUserMedia`) only works on a secure page. Serve Zaban over HTTPS and set `BASE_URL` to the `https://` address. On plain `http` Chrome blocks the microphone without showing a permission prompt; the learner then sees the in-page guide instead. The `/app` frame carries `allow="microphone"`, so member pages can ask inside it.
+
 ## 2. Service settings (SMS, payment, AI, prices, contact)
 
 These are **not** environment variables any more. They are kept in the database and set in the admin panel at `/admin` (sections: SMS, Payment, AI model, System settings).

@@ -1,5 +1,13 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Microphone permission and mobile speech (2026-12-02)
+
+- The owner reported that on production the lesson microphone says the browser did not allow it, with no permission prompt, and that on mobile the microphone opens but nothing is transcribed.
+- Likely causes: the member pages run inside the `/app` iframe, which had no `allow="microphone"`; and the staging address is plain `http`, where browsers block `getUserMedia` and speech recognition without a prompt.
+- Changes: `shell.html` now sets `allow="microphone"` on `#shellFrame`, and every response carries `Permissions-Policy: microphone=(self)`; `common.js` gained `Z.micPermission()` and `Z.micHelp(reason)` with bilingual guidance for insecure, denied, unsupported, no-device and busy states. The lesson, free-topic and self-test microphones ask permission first, show the guide on failure, and surface recognition errors. On touch screens the pre-check stream is skipped and recognition starts inside the tap, so it cannot fight the phone's recognizer or lose the user gesture.
+- Cache versions bumped: `common.js?v=30` on every page, `lesson.js?v=11`, `student.js?v=20`, `student-tools.js?v=14` on `student.html`.
+- `tests/platform/test_shell.py` asserts the iframe allows the microphone. JS syntax checks (`node --check`) passed. The owner still needs to rebuild the image, serve over HTTPS, and verify the prompt and mobile dictation in a real browser.
+
 ## Documentation and tests (2026-12-01)
 
 - Documentation is grouped under `docs/overview/`, `accounts/`, `learning/`, `partner/`, `billing/`, `operations/` and `testing/`. Automated tests are grouped under `tests/accounts/`, `admin/`, `billing/`, `learning/`, `partner/` and `platform/`; shared fixtures and learner helpers remain at the root of `tests/`.

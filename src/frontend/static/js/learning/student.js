@@ -212,13 +212,24 @@
     else rec.stop();
   }
 
-  function speakTopic() {
+  async function speakTopic() {
     if (topicRec) {
       endTopicMic(false);
       return;
     }
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) return;
+    if (!window.isSecureContext) {
+      Z.micHelp("insecure", () => speakTopic());
+      return;
+    }
+    if (!Z.isTouchScreen) {
+      const permission = await Z.micPermission();
+      if (!permission.ok) {
+        Z.micHelp(permission.reason, () => speakTopic());
+        return;
+      }
+    }
     $("freeTopic").value = "";
     updateFreeStart();
     const rec = new SpeechRec();
@@ -228,6 +239,11 @@
     rec.onresult = (event) => {
       $("freeTopic").value = Array.from(event.results).map((r) => r[0].transcript).join(" ").trim();
       updateFreeStart();
+    };
+    rec.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") Z.micHelp("denied", () => speakTopic());
+      else if (event.error === "audio-capture") Z.micHelp("no-device", () => speakTopic());
+      else if (event.error === "network") Z.micHelp("network", () => speakTopic());
     };
     rec.onend = () => {
       if (topicRec === rec) endTopicMic(false);

@@ -100,6 +100,8 @@ async def static_files_revalidate(request, call_next):
     # The browser checks a static file with the server each time (a 304 when it is unchanged).
     # Without this, a browser can keep an old script or page after the app is rebuilt.
     response = await call_next(request)
+    # The lesson microphone runs inside the /app frame; the page and its same-origin frame may use it.
+    response.headers["Permissions-Policy"] = "microphone=(self)"
     if request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
     return response

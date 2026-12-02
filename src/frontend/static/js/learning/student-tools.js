@@ -507,7 +507,7 @@
     }
   }
 
-  function toggleTestMic() {
+  async function toggleTestMic() {
     if (testRecognizer) {
       stopTestMic();
       return;
@@ -516,6 +516,17 @@
     if (!SpeechRec) {
       Z.showError($("testError"), Z.tr("این مرورگر میکروفون را برای تبدیل گفتار به متن پشتیبانی نمی‌کند."));
       return;
+    }
+    if (!window.isSecureContext) {
+      Z.micHelp("insecure", () => toggleTestMic());
+      return;
+    }
+    if (!Z.isTouchScreen) {
+      const permission = await Z.micPermission();
+      if (!permission.ok) {
+        Z.micHelp(permission.reason, () => toggleTestMic());
+        return;
+      }
     }
     // The teacher stops talking when the learner starts to speak.
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -529,8 +540,18 @@
       $("testInput").value = `${testTyped ? `${testTyped} ` : ""}${spoken}`.trimStart();
     };
     rec.onerror = (event) => {
-      if (event.error === "not-allowed") Z.showError($("testError"), Z.tr("مرورگر اجازه‌ی استفاده از میکروفون را نداده است."));
-      else if (event.error !== "aborted" && event.error !== "no-speech") Z.showError($("testError"), Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی."));
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        Z.showError($("testError"), Z.tr("مرورگر اجازه‌ی استفاده از میکروفون را نداده است."));
+        Z.micHelp("denied", () => toggleTestMic());
+      } else if (event.error === "audio-capture") {
+        Z.showError($("testError"), Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی."));
+        Z.micHelp("no-device", () => toggleTestMic());
+      } else if (event.error === "network") {
+        Z.showError($("testError"), Z.tr("اینترنت شما قطع است. وضعیت اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید."));
+        Z.micHelp("network", () => toggleTestMic());
+      } else if (event.error !== "aborted" && event.error !== "no-speech") {
+        Z.showError($("testError"), Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی."));
+      }
     };
     rec.onend = () => {
       testRecognizer = null;

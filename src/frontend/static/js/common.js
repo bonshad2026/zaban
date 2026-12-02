@@ -1078,8 +1078,79 @@ const Z = (() => {
     };
   }
 
+  // ----- Microphone access -----
+  // The browser allows the microphone only on a secure page: https, or localhost during development.
+  // Asking once here gives the page a clear reason when it fails, instead of a silent "not allowed".
+  async function micPermission() {
+    if (!window.isSecureContext) return { ok: false, reason: "insecure" };
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return { ok: false, reason: "unsupported" };
+    }
+    // On a touch screen a separate microphone stream can stop the phone's speech recognition from hearing anything.
+    // There the recognizer asks for permission itself, and its error is shown with the same guide.
+    if (TOUCH_SCREEN) return { ok: true };
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      return { ok: true };
+    } catch (err) {
+      const name = (err && err.name) || "";
+      if (name === "NotAllowedError" || name === "SecurityError") return { ok: false, reason: "denied" };
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") return { ok: false, reason: "no-device" };
+      if (name === "NotReadableError" || name === "TrackStartError") return { ok: false, reason: "busy" };
+      return { ok: false, reason: "error" };
+    }
+  }
+
+  // A short, bilingual guide for each reason. `retry` runs again inside the button tap, so the browser can ask again.
+  function micHelp(reason, retry) {
+    const english = isEnglish();
+    const copy = {
+      insecure: english
+        ? ["Microphone needs a secure page", "This page was opened over http. Open the site with https:// (or ask the site owner to enable a secure certificate). You can type your answer in the meantime."]
+        : ["میکروفون به نشانی امن نیاز دارد", "این صفحه با http باز شده است. سایت را با https:// باز کنید یا از مدیر بخواهید گواهی امن را فعال کند. تا آن زمان می‌توانید تایپ کنید."],
+      denied: english
+        ? ["Microphone is blocked", "The browser has blocked the microphone for this site. Click the lock or microphone icon in the address bar, set Microphone to Allow, then reload the page. You can also allow this site in browser settings under Site settings > Microphone."]
+        : ["میکروفون بسته است", "مرورگر اجازه‌ی میکروفون را برای این سایت بسته است. روی آیکن قفل یا میکروفون در نوار نشانی بزنید، «میکروفون» را روی «اجازه» بگذارید و صفحه را دوباره بارگذاری کنید. در تنظیمات مرورگر هم از بخش «تنظیمات سایت» > «میکروفون» می‌توانید این سایت را مجاز کنید."],
+      unsupported: english
+        ? ["This browser cannot hear you", "Use Chrome or Edge to turn speech into text. Typing still works."]
+        : ["این مرورگر صدا را به متن تبدیل نمی‌کند", "برای تبدیل گفتار به متن از Chrome یا Edge استفاده کنید. تایپ همچنان کار می‌کند."],
+      "no-device": english
+        ? ["No microphone found", "Connect a microphone and try again."]
+        : ["میکروفونی پیدا نشد", "یک میکروفون وصل کنید و دوباره تلاش کنید."],
+      busy: english
+        ? ["Microphone is busy", "Another app is using the microphone. Close it and try again."]
+        : ["میکروفون مشغول است", "برنامه‌ی دیگری از میکروفون استفاده می‌کند. آن را ببندید و دوباره تلاش کنید."],
+      network: english
+        ? ["Speech service is unreachable", "Turning speech into text uses the browser's online service, which some networks block. Check your connection or type instead."]
+        : ["سرویس تبدیل گفتار در دسترس نیست", "تبدیل گفتار به متن از سرویس آنلاین مرورگر استفاده می‌کند که در بعضی شبکه‌ها مسدود است. اتصال اینترنت را بررسی کنید یا تایپ کنید."],
+      error: english
+        ? ["Microphone did not start", "Try again, or type your answer instead."]
+        : ["میکروفون شروع نشد", "دوباره تلاش کنید یا به‌جای آن تایپ کنید."],
+    };
+    const [title, body] = copy[reason] || copy.error;
+    const dialog = el("dialog", "account-dialog mic-help");
+    const heading = el("strong", "", title);
+    const text = el("p", "", body);
+    const actions = el("div", "dialog-actions");
+    const close = el("button", "ghost", english ? "Close" : "بستن");
+    close.type = "button";
+    close.addEventListener("click", () => dialog.close());
+    actions.appendChild(close);
+    if (retry) {
+      const again = el("button", "", english ? "Try again" : "دوباره تلاش کن");
+      again.type = "button";
+      again.addEventListener("click", () => { dialog.close(); retry(); });
+      actions.appendChild(again);
+    }
+    dialog.append(heading, text, actions);
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
   return {
-    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, refreshMenu: initSiteHeader, closeSideMore, friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, initLang, initTheme, initReveal,
+    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, refreshMenu: initSiteHeader, closeSideMore, friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
     initSiteHeader, STATUS_FA, SUGGESTION_FA, LEVEL_FA, SESSION_FA,
   };
 })();
