@@ -1153,6 +1153,29 @@ const Z = (() => {
   }
 
   // ----- Microphone access -----
+  // Speech results on phones (Chrome on Android with continuous listening) can keep earlier interim entries
+  // in event.results, so joining the whole list writes the same word again and again. Take every final piece
+  // once and only the newest interim piece. `state` belongs to one recognizer and is passed back on each event.
+  function speechTranscript(event, state) {
+    const seen = state.seen || (state.seen = new Set());
+    const finals = state.finals || (state.finals = []);
+    let interim = "";
+    const start = typeof event.resultIndex === "number" ? event.resultIndex : 0;
+    for (let i = start; i < event.results.length; i++) {
+      const result = event.results[i];
+      const text = ((result[0] && result[0].transcript) || "").trim();
+      if (!text) continue;
+      if (result.isFinal) {
+        if (seen.has(i)) continue;
+        seen.add(i);
+        finals.push(text);
+      } else {
+        interim = text;
+      }
+    }
+    return [...finals, interim].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  }
+
   // The browser allows the microphone only on a secure page: https, or localhost during development.
   // Asking once here gives the page a clear reason when it fails, instead of a silent "not allowed".
   async function micPermission() {
@@ -1224,7 +1247,7 @@ const Z = (() => {
   }
 
   return {
-    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, stream, refreshMenu: initSiteHeader, closeSideMore, closeAccountMenu: () => closeAccountMenu(), friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
+    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, stream, refreshMenu: initSiteHeader, closeSideMore, closeAccountMenu: () => closeAccountMenu(), friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, speechTranscript, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
     initSiteHeader, STATUS_FA, SUGGESTION_FA, LEVEL_FA, SESSION_FA,
   };
 })();

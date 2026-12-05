@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 LessonMinutes = Literal[5, 10, 15, 20, 30, 45, 60, 90]
+# Free talk may be as short as one minute; lesson and plan lengths keep the LessonMinutes list.
+FreeTalkMinutes = Literal[1, 15, 30, 45, 60, 90]
 AgeBand = Literal["adult"]
 USERNAME_PATTERN = r"^[a-z0-9_.-]{3,30}$"
 
@@ -45,7 +47,7 @@ class PlanCreate(BaseModel):
 
 class FreeConversationCreate(BaseModel):
     # The learner chooses how long the free talk lasts. None means no time limit: it ends when the learner ends it.
-    duration_minutes: LessonMinutes | None = None
+    duration_minutes: FreeTalkMinutes | None = None
     # The topic the learner typed or said. Empty means the partner's suggestion is used.
     topic: str | None = Field(default=None, max_length=200)
 

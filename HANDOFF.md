@@ -1,5 +1,26 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Microphone no longer repeats one word on phones (2026-12-05)
+
+- Users reported that on a phone one spoken word (for example "hello") was written 7 to 10 times.
+- Cause: every microphone handler joined the whole `event.results` list on each event. Chrome on Android keeps earlier interim entries in that list during continuous listening, so the same piece was joined again and again.
+- Added `Z.speechTranscript(event, state)` in `common.js`: it reads from `event.resultIndex`, adds each final piece once, and uses only the newest interim piece. `lesson.js`, `student.js` (free-talk topic) and `student-tools.js` (self-test) now use it.
+- Changed files: `src/frontend/static/js/common.js`, `src/frontend/static/js/learning/lesson.js`, `src/frontend/static/js/learning/student.js`, `src/frontend/static/js/learning/student-tools.js`. Syntax checks passed; the owner still needs to rebuild the image and test on a phone.
+
+### Auto-listen sometimes did not open (2026-12-05)
+
+- Users reported that with "بعد از جواب معلم، میکروفون خودکار باز شود" checked, the microphone opened only sometimes.
+- Cause: `ask()` started the recognizer right after `speak()` resolved, but on phones the teacher's voice can still be playing when the fallback timer fires, and a recognizer that just stopped can refuse an immediate restart. Both make `start()` fail silently on an automatic (non-tap) start.
+- `speechIdle()` now waits until `speechSynthesis.speaking` is false before the automatic start (cap 10 s, then it cancels the stuck voice). `startRecording()` retries `rec.start()` once after 300 ms, refuses to create a second recognizer while one exists, and an automatic start that still fails shows "میکروفون خودکار باز نشد. دکمه‌ی میکروفون را بزن." instead of failing silently.
+- Changed files: `src/frontend/static/js/learning/lesson.js` and the English entry in `src/frontend/static/js/learning/student-i18n.js`. Syntax checks passed; the owner still needs to rebuild the image and test on a phone.
+
+## Free talk can be one minute long (2026-12-05)
+
+- The owner asked for a 1-minute choice in the free talk length list (`#freeMinutes` in `static/pages/learning/student.html`), next to 15, 30, 45, 60 and 90 minutes and "no time limit".
+- `FreeTalkMinutes = Literal[1, 15, 30, 45, 60, 90]` in `src/backend/schemas.py` now types `FreeConversationCreate.duration_minutes`. `LessonMinutes` is unchanged, so plan and lesson lengths still start at 5 minutes.
+- No other code needed a change: the route already stores any chosen length and the partner prompt already paces the talk to the chosen minutes.
+- Changed files: `src/backend/schemas.py`, `src/frontend/static/pages/learning/student.html`. The owner still needs to rebuild the image and check the list in the browser.
+
 ## Streamed lesson replies and background evaluation (2026-12-05)
 
 - The owner reported that the first tutor reply and some later replies took 20 to 30 seconds while the page only showed "teacher is thinking". The model is `claude-haiku-5-5`, so the delay was not a slow model; the lesson path was non-streaming.

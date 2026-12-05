@@ -324,6 +324,27 @@ const Lesson = (() => {
     });
   }
 
+  // Some phones keep speaking after the fallback timer fires, and the microphone cannot start while the
+  // teacher's voice is still playing. Wait until the voice is really quiet, with a cap so nothing hangs.
+  function speechIdle() {
+    return new Promise((resolve) => {
+      if (!canSpeak || !window.speechSynthesis.speaking) return resolve();
+      let waited = 0;
+      const timer = setInterval(() => {
+        waited += 200;
+        if (!window.speechSynthesis.speaking) {
+          clearInterval(timer);
+          resolve();
+        } else if (waited >= 10000) {
+          // A stuck phone voice must not keep the microphone closed.
+          window.speechSynthesis.cancel();
+          clearInterval(timer);
+          resolve();
+        }
+      }, 200);
+    });
+  }
+
   // Sends one message to the server and plays معلم's reply. Used for the opening line and for student turns.
   async function ask(text, showUser) {
     setPhase("waiting");
@@ -388,7 +409,10 @@ const Lesson = (() => {
     }
     if (S.phase !== "ended") {
       setPhase("your_turn");
-      if ($("autoListen").checked) startRecording(false);
+      if ($("autoListen").checked) {
+        await speechIdle();
+        if (S.phase === "your_turn") startRecording(false);
+      }
     }
   }
 
@@ -409,7 +433,8 @@ const Lesson = (() => {
   }
 
   async function startRecording(userInitiated) {
-    if (!SpeechRec || S.phase !== "your_turn" || S.requestingMic) return;
+    // One recognizer at a time: a second start while one is opening throws and leaves the microphone closed.
+    if (!SpeechRec || S.phase !== "your_turn" || S.requestingMic || S.recognizer) return;
     S.lastError = "";
     if (!window.isSecureContext) {
       S.lastError = Z.pick(
@@ -447,9 +472,10 @@ const Lesson = (() => {
     rec.interimResults = true;
     const typed = $("msgInput").value.trimEnd();
     S.base = typed ? `${typed} ` : "";
+    const speech = {};
 
     rec.onresult = (event) => {
-      const spoken = Array.from(event.results).map((r) => r[0].transcript).join(" ").trim();
+      const spoken = Z.speechTranscript(event, speech);
       $("msgInput").value = `${S.base}${spoken}`.trimStart();
       render();
     };
@@ -458,11 +484,15 @@ const Lesson = (() => {
         S.lastError = Z.tr("اینترنت شما قطع است. وضعیت اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.");
         if (userInitiated) Z.micHelp("network", () => { if (S.phase === "your_turn") startRecording(true); });
       } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        S.lastError = Z.tr("مرورگر اجازه‌ی استفاده از میکروفون را نداده است.");
+        S.lastError = Z.tr(userInitiated
+          ? "مرورگر اجازه‌ی استفاده از میکروفون را نداده است."
+          : "میکروفون خودکار باز نشد. دکمه‌ی میکروفون را بزن.");
         if (userInitiated) Z.micHelp("denied", () => { if (S.phase === "your_turn") startRecording(true); });
       } else if (event.error === "no-speech") S.lastError = Z.tr("صدایی شنیده نشد. دوباره میکروفون را بزن.");
       else if (event.error === "audio-capture") {
-        S.lastError = Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی.");
+        S.lastError = Z.tr(userInitiated
+          ? "میکروفون در دسترس نیست. می‌توانی تایپ کنی."
+          : "میکروفون خودکار باز نشد. دکمه‌ی میکروفون را بزن.");
         if (userInitiated) Z.micHelp("no-device", () => { if (S.phase === "your_turn") startRecording(true); });
       } else if (event.error !== "aborted") S.lastError = Z.tr("میکروفون در دسترس نیست. می‌توانی تایپ کنی.");
       render();
@@ -484,9 +514,19 @@ const Lesson = (() => {
     try {
       rec.start();
     } catch (_) {
-      S.recognizer = null;
-      stopMeter();
-      setPhase("your_turn");
+      // A recognizer can refuse to start right after the previous one stopped. Try once more.
+      setTimeout(() => {
+        if (S.recognizer !== rec || S.phase !== "recording") return;
+        try {
+          rec.start();
+        } catch (_) {
+          S.recognizer = null;
+          stopMeter();
+          setPhase("your_turn");
+          if (!userInitiated) S.lastError = Z.tr("میکروفون خودکار باز نشد. دکمه‌ی میکروفون را بزن.");
+          render();
+        }
+      }, 300);
     }
   }
 

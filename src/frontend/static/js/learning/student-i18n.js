@@ -187,6 +187,7 @@
  "وقت معلم است. بعد از تمام شدن جواب، نوبت تو می‌شود.": "It is your teacher's turn. Your turn comes after the reply.",
  "شما": "You",
  "مرورگر اجازه‌ی استفاده از میکروفون را نداده است.": "The browser has not allowed microphone use.",
+ "میکروفون خودکار باز نشد. دکمه‌ی میکروفون را بزن.": "The microphone did not open automatically. Press the microphone button.",
  "صدایی شنیده نشد. دوباره میکروفون را بزن.": "No speech was heard. Press the microphone again.",
  "میکروفون در دسترس نیست. می‌توانی تایپ کنی.": "The microphone is not available. You can type instead.",
  "زمان جلسه تمام شد. کار خوبی بود!": "Lesson time is up. Good work!",

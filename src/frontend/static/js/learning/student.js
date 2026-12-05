@@ -236,8 +236,9 @@
     rec.lang = Accents.current;
     rec.continuous = true;
     rec.interimResults = true;
+    const speech = {};
     rec.onresult = (event) => {
-      $("freeTopic").value = Array.from(event.results).map((r) => r[0].transcript).join(" ").trim();
+      $("freeTopic").value = Z.speechTranscript(event, speech);
       updateFreeStart();
     };
     rec.onerror = (event) => {

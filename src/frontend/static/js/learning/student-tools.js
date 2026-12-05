@@ -536,8 +536,9 @@
     rec.continuous = true;
     rec.interimResults = true;
     testTyped = $("testInput").value.trimEnd();
+    const speech = {};
     rec.onresult = (event) => {
-      const spoken = Array.from(event.results).map((r) => r[0].transcript).join(" ").trim();
+      const spoken = Z.speechTranscript(event, speech);
       $("testInput").value = `${testTyped ? `${testTyped} ` : ""}${spoken}`.trimStart();
     };
     rec.onerror = (event) => {
