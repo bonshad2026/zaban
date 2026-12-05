@@ -1,5 +1,17 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Talk settings is only a gear icon (2026-12-05)
+
+- The owner asked to drop the visible "تنظیمات گفتگو" label and keep only the gear, so it takes less room on a phone.
+- The button already held the gear SVG, but `data-fa`/`data-en` made `initLang` replace its content with the label. Those attributes are removed; the `aria-label` stays for screen readers, and the existing click handler still opens the same `#lessonSettings` dialog.
+- Changed file: `src/frontend/static/pages/learning/student.html`. The owner still needs to rebuild the image and check on a phone.
+
+## Phone chat fills the frame (2026-12-05)
+
+- The owner asked that the lesson chat use the whole phone screen. The page inside the member frame was reserving its own 84 px at the bottom (the space the shell already keeps for the bottom bar), and the lesson card kept its fixed chat height, so a blank strip stayed under the chat.
+- On a phone the frame now ends exactly at the top of the bottom bar: `shell.js` measures the bar and sets `--phone-bar-h`, and `html.shell .site-main` uses it. Inside the frame the page has no bottom padding, the active tab and the lesson/test cards fill the frame, and only the chat scrolls.
+- Changed files: `src/frontend/static/css/app.css`, `src/frontend/static/js/shared/shell.js`. Syntax checks passed; the owner still needs to rebuild the image and check on a phone.
+
 ## Phone chat gets the room; talk settings moved to a gear (2026-12-05)
 
 - The owner asked for more chat space on a phone. The turn chip ("نوبت توست…") is hidden under 767.98 px, so the top row is the timer plus end, cancel and "متوجه نشدم", with a gear button at the end of that row.

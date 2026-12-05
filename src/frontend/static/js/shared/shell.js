@@ -3,6 +3,17 @@
   const frame = document.getElementById("shellFrame");
   const base = window.ZABAN_BASE || "";
 
+  // The frame ends where the phone's bottom bar starts, so the page inside gets the whole visible height.
+  const bar = document.getElementById("memberNav");
+  if (bar && "ResizeObserver" in window) {
+    const fit = () => {
+      const height = bar.hidden ? 0 : Math.round(bar.getBoundingClientRect().height);
+      if (height > 0) document.documentElement.style.setProperty("--phone-bar-h", `${height}px`);
+    };
+    new ResizeObserver(fit).observe(bar);
+    fit();
+  }
+
   // The page in the shell's address, without the base path and without the frame marker.
   function currentAddress() {
     return new URLSearchParams(location.search).get("p") || "/student";

@@ -1059,6 +1059,19 @@ html.framed .page-wrap { max-width: none; }
 /* The shell's own footer sits at the very end of the screen, below the frame, like the header sits at the top. */
 html.shell .site-footer { flex: none; }
 
+/* On a phone the frame ends where the bottom bar starts, and the page inside uses the whole frame:
+   the lesson card fills it and only the chat scrolls, so no blank strip stays at the end of the page. */
+@media (max-width: 760px) {
+  html.shell .site-main { padding-bottom: var(--phone-bar-h, 84px); }
+  html.framed .app-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  html.framed .site-main { flex: 1 1 auto; min-height: 0; padding-bottom: 0; }
+  html.framed #appView { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  html.framed .wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 8px; }
+  html.framed #tab-lesson, html.framed #tab-test { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  html.framed #lessonBox.lesson, html.framed #testRun { flex: 1 1 auto; min-height: 0; height: auto; display: flex; flex-direction: column; }
+  html.framed #lessonBox .chat, html.framed #testRun .chat { flex: 1 1 auto; height: auto; min-height: 0; }
+}
+
 
 /* ---- Phone header: the profile and name stay on the left in both languages. The language, theme, logo and site name
    sit on the right. The menu is a row directly under the bar, for every visitor, signed in or not. ---- */
