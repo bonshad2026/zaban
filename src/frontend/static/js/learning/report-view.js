@@ -742,7 +742,7 @@
     return details;
   }
 
-  function openReport(item) {
+  function openReport(item, onClose) {
     const view = detailsDialog();
     view.title.textContent = item.title;
     const body = view.body;
@@ -760,6 +760,14 @@
     }
     body.appendChild(Z.el("h3", null, tr("ارزیابی")));
     body.appendChild(item.text ? evaluationBlocks(item.text) : Z.el("p", "muted", tr("برای این گزارش هنوز ارزیابی متنی ثبت نشده است.")));
+    if (onClose) {
+      // The lesson page uses this to return to its setup card when the report dialog closes.
+      const handler = () => {
+        view.dialog.removeEventListener("close", handler);
+        onClose();
+      };
+      view.dialog.addEventListener("close", handler);
+    }
     view.dialog.showModal();
   }
 
@@ -768,5 +776,5 @@
     box.replaceChildren(reportList(data));
   }
 
-  window.ReportView = { render: renderReport, list: renderReportList };
+  window.ReportView = { render: renderReport, list: renderReportList, open: openReport };
 })();

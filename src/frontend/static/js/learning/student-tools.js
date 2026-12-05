@@ -497,6 +497,7 @@
     try {
       const test = await Z.request("POST", `/v1/web/student/self-tests/${id}/finish`);
       renderTest(test);
+      openTestEvaluation(test.id);
       $("testTimeUp").textContent = Z.pick(
         "زمان آزمون به پایان رسید و آزمون بسته شد. ارزیابی شما پایین صفحه است.",
         "The test time is over and the test is closed. Your evaluation is below.",
@@ -681,12 +682,22 @@
 
   async function finishTest() {
     if (!testId) return;
+    $("testStatus").textContent = Z.pick("در حال نوشتن ارزیابی…", "Writing your evaluation…");
     try {
       const test = await Z.request("POST", `/v1/web/student/self-tests/${testId}/finish`);
       renderTest(test);
+      openTestEvaluation(test.id);
     } catch (err) {
       Z.showError($("testError"), err.message);
     }
+  }
+
+  async function openTestEvaluation(id) {
+    // The same report dialog the reports page uses. Closing it leaves the test card and its result in place.
+    try {
+      const item = await Z.request("GET", `/v1/web/student/self-tests/${id}/report`);
+      if (window.ReportView && typeof window.ReportView.open === "function") window.ReportView.open(item);
+    } catch (_) { /* the result is still shown in the test card */ }
   }
 
   // ----- Payments -----

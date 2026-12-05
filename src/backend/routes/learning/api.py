@@ -1,14 +1,16 @@
+import json
 import logging
 from datetime import timedelta
 
 from pydantic import BaseModel, Field
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session as DBSession
 
 from backend.config import settings
-from backend.database.connection import get_db
-from backend.database.models import Consent, Guardian, Message, Plan, Student, StudentGoal, TutorSession, new_id, utcnow
+from backend.database.connection import SessionLocal, get_db
+from backend.database.models import Consent, Guardian, Message, Plan, Student, StudentGoal, Tenant, TutorSession, new_id, utcnow
 from backend.schemas import (
     ConsentCreate,
     MessageCreate,
@@ -22,7 +24,8 @@ from backend.schemas import (
 )
 from backend.security import Auth, get_auth, get_student_for_auth, issue_student_token, require_manager
 from backend.services.integrations.ai import tutor_reply
-from backend.services.partner.partner_output import parse_output, shown_text
+from backend.services.integrations.ai_gateway import current_config, stream_complete
+from backend.services.partner.partner_output import ReplyExtractor, parse_output, shown_text
 from backend.services.partner.partner_shadowing import compare
 from backend.services.partner.partner_prompt import build_prompt, mode_part, sentence_seconds, turn_block
 from backend.services.partner.partner_rhythm import move as move_rhythm, segment_state, set_rhythm, start_rhythm
@@ -56,6 +59,12 @@ GUARD_REPLY = "Let's keep our lesson on English. Can you say that in a different
 # Shown when the model sends no text at all (for example, it ran out of room). The learner can send again.
 EMPTY_REPLY_NOTICE = "معلم این بار پاسخی نفرستاد. لطفاً جمله‌ات را دوباره بفرست."
 logger = logging.getLogger(__name__)
+
+
+def _retry_pending_background(student_id: str) -> None:
+    # Runs after the start response has been sent, with its own database session.
+    with SessionLocal() as db:
+        retry_pending(db, student_id)
 
 
 def _require_student_plan(db: DBSession, student: Student) -> None:
@@ -383,6 +392,7 @@ def active_session(student_id: str, auth: Auth = Depends(get_auth), db: DBSessio
 def start_session(
     student_id: str,
     body: SessionCreate,
+    background: BackgroundTasks,
     auth: Auth = Depends(get_auth),
     db: DBSession = Depends(get_db),
 ) -> dict:
@@ -398,7 +408,8 @@ def start_session(
         if old.status == "active":
             raise HTTPException(status_code=409, detail="A lesson is already running")
 
-    retry_pending(db, student.id)
+    # A lesson that ended by time is evaluated in the background, so starting a new lesson is not held up by it.
+    background.add_task(_retry_pending_background, student.id)
 
     plan = _active_plan(db, student)
     # The next topic of the lesson path decides the lesson, unless the learner asked to play a finished topic again.
@@ -444,6 +455,123 @@ def get_session(session_id: str, auth: Auth = Depends(get_auth), db: DBSession =
     return _session_out(session, now)
 
 
+def _event(data: dict) -> str:
+    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _turn_context(db: DBSession, session: TutorSession, student: Student, text: str, now) -> tuple[dict | None, dict | None]:
+    # Builds the prompt for this turn, or the short answer for a message that must not reach the model.
+    block = current_block(session.started_at, session.ends_at, now)
+    reason = guard_message(text)
+    if reason:
+        # Off-topic or unsafe input never reaches the model. It is still stored so reports can show it.
+        db.add(Message(session_id=session.id, role="user", content=text))
+        db.add(Message(session_id=session.id, role="assistant", content=GUARD_REPLY))
+        db.commit()
+        return None, {"reply": GUARD_REPLY, "block": block, "guarded": reason, "mode": None, "seconds_left": None}
+
+    # Blank messages from earlier turns are left out: an empty text is not a valid message for the model.
+    history = [{"role": m.role, "content": m.content} for m in session.messages if m.content.strip()]
+    history.append({"role": "user", "content": text})
+    # The partner answers in JSON. Only a valid answer is shown as a reply and written to the learner's record.
+    # Free conversation has no time and no rhythm. A lesson uses the part of its rhythm that is running now.
+    free = session.session_kind == "free"
+    rhythm = None if free else segment_state(session, now)
+    mode = "conversation" if free else rhythm["mode"]
+    seconds = None if free else rhythm["seconds_left"]
+    sentence = sentence_seconds(db, student) if mode == "translation" else None
+    prompt = session.start_prompt + "\n\n" + mode_part(db, mode, free, student).text + "\n\n" + turn_block(mode, block, seconds, sentence)
+    # In shadowing, the learner's words are checked against the sentence the partner asked them to repeat.
+    previous_target = None
+    if mode == "shadowing":
+        last = next((m for m in reversed(session.messages) if m.role == "assistant"), None)
+        earlier = parse_output(last.content) if last is not None else None
+        previous_target = earlier.target if earlier is not None and earlier.valid else None
+    return {
+        "prompt": prompt,
+        "history": history,
+        "block": block,
+        "mode": mode,
+        "rhythm": rhythm,
+        "previous_target": previous_target,
+    }, None
+
+
+def _finish_reply(
+    db: DBSession,
+    session: TutorSession,
+    student: Student,
+    tenant: Tenant,
+    owner: Guardian | None,
+    text: str,
+    raw_reply: str,
+    usage: dict,
+    ai_mode: str,
+    context: dict,
+) -> dict:
+    # Saves one answer, applies its effect on the learner and returns the fields the page reads.
+    now = utcnow()
+    block, rhythm, mode = context["block"], context["rhythm"], context["mode"]
+    raw = (raw_reply or "").strip()
+    if not raw:
+        logger.warning("Partner reply was empty (session %s)", session.id)
+        db.add(Message(session_id=session.id, role="user", content=text))
+        record_usage(db, tenant, session.id, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+        db.commit()
+        return {
+            "reply": EMPTY_REPLY_NOTICE, "block": block, "guarded": None, "mode": ai_mode,
+            "seconds_left": _seconds_left(session, now), "closed": False, "notice": None,
+            "partner": {"valid": False, "feedback": None, "new_phrase": None, "next_action": "continue"},
+            "shadowing": None, "warnings": [], "rhythm": _rhythm_out(rhythm) if rhythm else None,
+        }
+    turn = parse_output(raw)
+    if turn.valid:
+        apply_turn(db, student, session.id, turn, text, now)
+    partner = {"valid": turn.valid, "feedback": turn.feedback, "new_phrase": turn.new_phrase, "next_action": turn.next_action}
+    shadowing = None
+    if mode == "shadowing":
+        shadowing = {
+            "target": turn.target if turn.valid else None,
+            "check": compare(context["previous_target"], text) if context["previous_target"] else None,
+        }
+
+    db.add(Message(session_id=session.id, role="user", content=text))
+    db.add(Message(session_id=session.id, role="assistant", content=raw))
+    record_usage(db, tenant, session.id, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+    closed = False
+    if owner is not None:
+        charge_plan_tokens(db, owner, usage.get("input_tokens", 0) + usage.get("output_tokens", 0))
+        # When the last tokens are used, the lesson ends after this reply.
+        closed = not has_active_plan(owner) or reserve_reached(db, owner)
+    if closed:
+        finish_session(session, now)
+    db.commit()
+    if closed:
+        # The end routine runs now, with the tokens kept back for it (section 13.7).
+        finish_partner_session(db, session)
+    return {
+        "reply": turn.reply,
+        "block": block,
+        "guarded": None,
+        "mode": ai_mode,
+        "seconds_left": _seconds_left(session, now),
+        "closed": closed,
+        "notice": PLAN_USED_NOTICE if closed else None,
+        "partner": partner,
+        "shadowing": shadowing,
+        "warnings": budget_warnings(db, owner, now),
+        "rhythm": _rhythm_out(rhythm) if rhythm else None,
+    }
+
+
+def _plan_closed(db: DBSession, session: TutorSession, now) -> dict:
+    finish_session(session, now)
+    db.commit()
+    finish_partner_session(db, session)
+    return {"reply": PLAN_USED_NOTICE, "block": None, "guarded": None, "mode": "closed", "seconds_left": 0,
+            "closed": True, "notice": PLAN_USED_NOTICE, "warnings": []}
+
+
 @router.post("/sessions/{session_id}/messages")
 def send_message(
     session_id: str,
@@ -464,91 +592,78 @@ def send_message(
     owner = db.get(Guardian, owner_id) if owner_id else None
     activate_due_reservations(db, owner)
     if owner is not None and (not has_active_plan(owner) or reserve_reached(db, owner)):
-        finish_session(session, now)
-        db.commit()
-        finish_partner_session(db, session)
-        return {"reply": PLAN_USED_NOTICE, "block": None, "guarded": None, "mode": "closed", "seconds_left": 0,
-                "closed": True, "notice": PLAN_USED_NOTICE, "warnings": []}
+        return _plan_closed(db, session, now)
 
     text = body.content.strip()
-    block = current_block(session.started_at, session.ends_at, now)
-    reason = guard_message(text)
-    if reason:
-        # Off-topic or unsafe input never reaches the model. It is still stored so reports can show it.
-        db.add(Message(session_id=session.id, role="user", content=text))
-        db.add(Message(session_id=session.id, role="assistant", content=GUARD_REPLY))
-        db.commit()
-        return {"reply": GUARD_REPLY, "block": block, "guarded": reason, "mode": None, "seconds_left": None}
+    context, early = _turn_context(db, session, student, text, now)
+    if early is not None:
+        return early
+    reply = tutor_reply(context["prompt"], context["history"])
+    usage = {"input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens}
+    return _finish_reply(db, session, student, auth.tenant, owner, text, reply.text, usage, reply.mode, context)
 
-    # Blank messages from earlier turns are left out: an empty text is not a valid message for the model.
-    history = [{"role": m.role, "content": m.content} for m in session.messages if m.content.strip()]
-    history.append({"role": "user", "content": text})
-    # The partner answers in JSON. Only a valid answer is shown as a reply and written to the learner's record.
-    # Free conversation has no time and no rhythm. A lesson uses the part of its rhythm that is running now.
-    free = session.session_kind == "free"
-    rhythm = None if free else segment_state(session, now)
-    mode = "conversation" if free else rhythm["mode"]
-    seconds = None if free else rhythm["seconds_left"]
-    sentence = sentence_seconds(db, student) if mode == "translation" else None
-    partner_prompt = session.start_prompt + "\n\n" + mode_part(db, mode, free, student).text + "\n\n" + turn_block(mode, block, seconds, sentence)
-    # In shadowing, the learner's words are checked against the sentence the partner asked them to repeat.
-    previous_target = None
-    if mode == "shadowing":
-        last = next((m for m in reversed(session.messages) if m.role == "assistant"), None)
-        earlier = parse_output(last.content) if last is not None else None
-        previous_target = earlier.target if earlier is not None and earlier.valid else None
-    reply = tutor_reply(partner_prompt, history)
-    if not reply.text.strip():
-        logger.warning("Partner reply was empty (stop reason: %s, session %s)", reply.stop_reason, session.id)
-        db.add(Message(session_id=session.id, role="user", content=text))
-        record_usage(db, auth.tenant, session.id, reply.input_tokens, reply.output_tokens)
-        db.commit()
-        return {
-            "reply": EMPTY_REPLY_NOTICE, "block": block, "guarded": None, "mode": reply.mode,
-            "seconds_left": _seconds_left(session, now), "closed": False, "notice": None,
-            "partner": {"valid": False, "feedback": None, "new_phrase": None, "next_action": "continue"},
-            "shadowing": None, "warnings": [], "rhythm": _rhythm_out(rhythm) if rhythm else None,
-        }
-    turn = parse_output(reply.text)
-    if turn.valid:
-        apply_turn(db, student, session.id, turn, text, now)
-    partner = {"valid": turn.valid, "feedback": turn.feedback, "new_phrase": turn.new_phrase, "next_action": turn.next_action}
-    shadowing = None
-    if mode == "shadowing":
-        shadowing = {
-            "target": turn.target if turn.valid else None,
-            "check": compare(previous_target, text) if previous_target else None,
-        }
-    shown = turn.reply
 
-    db.add(Message(session_id=session.id, role="user", content=text))
-    db.add(Message(session_id=session.id, role="assistant", content=reply.text))
-    record_usage(db, auth.tenant, session.id, reply.input_tokens, reply.output_tokens)
-    closed = False
-    if owner is not None:
-        charge_plan_tokens(db, owner, reply.input_tokens + reply.output_tokens)
-        # When the last tokens are used, the lesson ends after this reply.
-        closed = not has_active_plan(owner) or reserve_reached(db, owner)
-    if closed:
-        finish_session(session, now)
-    db.commit()
-    if closed:
-        # The end routine runs now, with the tokens kept back for it (section 13.7).
-        finish_partner_session(db, session)
-    seconds_left = _seconds_left(session, now)
-    return {
-        "reply": shown,
-        "block": block,
-        "guarded": None,
-        "mode": reply.mode,
-        "seconds_left": seconds_left,
-        "closed": closed,
-        "notice": PLAN_USED_NOTICE if closed else None,
-        "partner": partner,
-        "shadowing": shadowing,
-        "warnings": budget_warnings(db, owner, now),
-        "rhythm": _rhythm_out(rhythm) if rhythm else None,
-    }
+def _stream_turn(session_id: str, student_id: str, tenant_id: str, text: str, context: dict, ai_mode: str):
+    # Runs after the response has started, so it opens its own database session.
+    db = SessionLocal()
+    try:
+        session = db.get(TutorSession, session_id)
+        student = db.get(Student, student_id)
+        tenant = db.get(Tenant, tenant_id)
+        owner = db.get(Guardian, student.self_owner_id) if student.self_owner_id else None
+        usage: dict = {}
+        pieces: list[str] = []
+        extractor = ReplyExtractor()
+        for piece in stream_complete(context["prompt"], context["history"], usage, max_tokens=1200):
+            pieces.append(piece)
+            visible = extractor.feed(piece)
+            if visible:
+                yield _event({"delta": visible})
+        payload = _finish_reply(db, session, student, tenant, owner, text, "".join(pieces), usage, ai_mode, context)
+        yield _event({"done": True, **payload})
+    except Exception:
+        logger.exception("Streamed partner reply failed (session %s)", session_id)
+        db.rollback()
+        yield _event({"error": "The reply could not be finished. Please try again."})
+    finally:
+        db.close()
+
+
+@router.post("/sessions/{session_id}/messages/stream")
+def send_message_stream(
+    session_id: str,
+    body: MessageCreate,
+    auth: Auth = Depends(get_auth),
+    db: DBSession = Depends(get_db),
+) -> StreamingResponse:
+    # Same turn as send_message, but the reply text is sent in pieces so the page can show it at once.
+    session = _get_session_for_auth(db, auth, session_id)
+    student = get_student_for_auth(db, auth, session.student_id)
+    now = utcnow()
+    finish_if_due(session, now)
+    if session.status != "active":
+        db.commit()
+        raise HTTPException(status_code=409, detail="This lesson is closed")
+    ensure_quota(auth.tenant)
+    owner_id = student.self_owner_id
+    owner = db.get(Guardian, owner_id) if owner_id else None
+    activate_due_reservations(db, owner)
+    if owner is not None and (not has_active_plan(owner) or reserve_reached(db, owner)):
+        early = _plan_closed(db, session, now)
+        return StreamingResponse(iter([_event({"done": True, **early})]), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    text = body.content.strip()
+    context, early = _turn_context(db, session, student, text, now)
+    if early is not None:
+        return StreamingResponse(iter([_event({"done": True, **early})]), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    ai_mode = "live" if current_config().ready else "offline"
+    return StreamingResponse(
+        _stream_turn(session.id, student.id, auth.tenant.id, text, context, ai_mode),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 class RhythmPart(BaseModel):

@@ -81,3 +81,71 @@ def shown_text(raw: str) -> str:
     turn = parse_output(raw)
     return turn.reply if turn.valid else raw
 
+
+class ReplyExtractor:
+    # Pulls the value of the top-level "reply" string out of a JSON answer as the model writes it.
+    # The page can show the words before the rest of the object (feedback, new phrase) has arrived.
+    def __init__(self) -> None:
+        self.buffer = ""
+        self.index: int | None = None
+        self.done = False
+
+    def feed(self, piece: str) -> str:
+        if self.done:
+            return ""
+        self.buffer += piece
+        if self.index is None:
+            marker = '"reply"'
+            found = self.buffer.find(marker)
+            if found == -1:
+                return ""
+            position = found + len(marker)
+            length = len(self.buffer)
+            while position < length and self.buffer[position] in " \t\r\n":
+                position += 1
+            if position >= length:
+                return ""
+            if self.buffer[position] != ":":
+                self.done = True
+                return ""
+            position += 1
+            while position < length and self.buffer[position] in " \t\r\n":
+                position += 1
+            if position >= length:
+                return ""
+            if self.buffer[position] != '"':
+                self.done = True
+                return ""
+            self.index = position + 1
+
+        out: list[str] = []
+        position = self.index
+        length = len(self.buffer)
+        escapes = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+        while position < length:
+            char = self.buffer[position]
+            if char == '"':
+                self.done = True
+                self.index = position + 1
+                return "".join(out)
+            if char == "\\":
+                if position + 1 >= length:
+                    break
+                escape = self.buffer[position + 1]
+                if escape == "u":
+                    if position + 6 > length:
+                        break
+                    try:
+                        out.append(chr(int(self.buffer[position + 2:position + 6], 16)))
+                    except ValueError:
+                        pass
+                    position += 6
+                    continue
+                out.append(escapes.get(escape, escape))
+                position += 2
+                continue
+            out.append(char)
+            position += 1
+        self.index = position
+        return "".join(out)
+

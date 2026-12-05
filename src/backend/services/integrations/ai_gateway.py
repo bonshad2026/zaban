@@ -1,4 +1,6 @@
 import json
+import logging
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -16,6 +18,8 @@ from backend.services.settings.settings_store import (
     DEFAULT_AI_PROVIDER,
     get_setting,
 )
+
+logger = logging.getLogger(__name__)
 
 # The one place that talks to the language model. Tutor lessons, self-tests and any future feature call this,
 # so the provider, model and key are set in one spot. Nothing here knows about students or sessions.
@@ -62,26 +66,35 @@ def complete(system_prompt: str, messages: list[dict], max_tokens: int = 300) ->
         messages = [{"role": "user", "content": "Hi, I am ready to start."}] + messages
 
     config = current_config()
+    started = time.perf_counter()
     if not config.ready:
-        return _offline(messages)
-    if config.provider == "openai":
-        return _openai_complete(config, system_prompt, messages, max_tokens)
-
-    client = anthropic.Anthropic(api_key=config.api_key)
-    response = client.messages.create(
-        model=config.model,
-        max_tokens=max_tokens,
-        system=system_prompt,
-        messages=messages,
+        result = _offline(messages)
+    elif config.provider == "openai":
+        result = _openai_complete(config, system_prompt, messages, max_tokens)
+    else:
+        client = anthropic.Anthropic(api_key=config.api_key)
+        response = client.messages.create(
+            model=config.model,
+            max_tokens=max_tokens,
+            system=system_prompt,
+            messages=messages,
+        )
+        text = "".join(block.text for block in response.content if block.type == "text").strip()
+        result = AIResult(
+            text=text,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+            mode="live",
+            stop_reason=response.stop_reason,
+        )
+    # One line per call, so a slow reply can be traced to the model, the prompt or the network.
+    logger.info(
+        "AI complete provider=%s model=%s prompt_chars=%d max_tokens=%d duration_ms=%d input_tokens=%d output_tokens=%d stop=%s mode=%s",
+        config.provider, config.model, len(system_prompt), max_tokens,
+        int((time.perf_counter() - started) * 1000), result.input_tokens, result.output_tokens,
+        result.stop_reason, result.mode,
     )
-    text = "".join(block.text for block in response.content if block.type == "text").strip()
-    return AIResult(
-        text=text,
-        input_tokens=response.usage.input_tokens,
-        output_tokens=response.usage.output_tokens,
-        mode="live",
-        stop_reason=response.stop_reason,
-    )
+    return result
 
 
 def stream_complete(system_prompt: str, messages: list[dict], usage: dict, max_tokens: int = 300) -> Iterator[str]:
@@ -91,27 +104,41 @@ def stream_complete(system_prompt: str, messages: list[dict], usage: dict, max_t
         messages = [{"role": "user", "content": "Hi, I am ready to start."}] + messages
 
     config = current_config()
+    started = time.perf_counter()
+    first_piece_at: float | None = None
     if not config.ready:
         result = _offline(messages)
         usage.update(input_tokens=result.input_tokens, output_tokens=result.output_tokens)
         for word in result.text.split(" "):
+            if first_piece_at is None:
+                first_piece_at = time.perf_counter()
             yield word + " "
-        return
-    if config.provider == "openai":
-        yield from _openai_stream(config, system_prompt, messages, usage, max_tokens)
-        return
-
-    client = anthropic.Anthropic(api_key=config.api_key)
-    with client.messages.stream(
-        model=config.model,
-        max_tokens=max_tokens,
-        system=system_prompt,
-        messages=messages,
-    ) as stream:
-        for piece in stream.text_stream:
+    elif config.provider == "openai":
+        for piece in _openai_stream(config, system_prompt, messages, usage, max_tokens):
+            if first_piece_at is None:
+                first_piece_at = time.perf_counter()
             yield piece
-        final = stream.get_final_message()
-    usage.update(input_tokens=final.usage.input_tokens, output_tokens=final.usage.output_tokens)
+    else:
+        client = anthropic.Anthropic(api_key=config.api_key)
+        with client.messages.stream(
+            model=config.model,
+            max_tokens=max_tokens,
+            system=system_prompt,
+            messages=messages,
+        ) as stream:
+            for piece in stream.text_stream:
+                if first_piece_at is None:
+                    first_piece_at = time.perf_counter()
+                yield piece
+            final = stream.get_final_message()
+        usage.update(input_tokens=final.usage.input_tokens, output_tokens=final.usage.output_tokens)
+    logger.info(
+        "AI stream provider=%s model=%s prompt_chars=%d max_tokens=%d first_ms=%s total_ms=%d input_tokens=%d output_tokens=%d",
+        config.provider, config.model, len(system_prompt), max_tokens,
+        int((first_piece_at - started) * 1000) if first_piece_at else "none",
+        int((time.perf_counter() - started) * 1000),
+        usage.get("input_tokens", 0), usage.get("output_tokens", 0),
+    )
 
 
 def _openai_url(config: AIConfig) -> str:

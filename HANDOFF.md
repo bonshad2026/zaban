@@ -1,5 +1,25 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Streamed lesson replies and background evaluation (2026-12-05)
+
+- The owner reported that the first tutor reply and some later replies took 20 to 30 seconds while the page only showed "teacher is thinking". The model is `claude-haiku-5-5`, so the delay was not a slow model; the lesson path was non-streaming.
+- Added `POST /v1/sessions/{session_id}/messages/stream` (SSE). It streams the value of the `reply` field as the model writes it, then sends one `done` event with the same fields the old JSON route returned. The old `POST /v1/sessions/{session_id}/messages` is unchanged for customer API clients.
+- `ReplyExtractor` in `services/partner/partner_output.py` decodes the streamed JSON string safely, including escaped quotes and `\u` sequences. `Z.stream()` in `common.js` reads the SSE stream; `lesson.js` only appends words as they arrive and never rewrites text already shown. If the final reply is longer, only the missing tail is added.
+- `start_session` now runs `retry_pending` as a FastAPI background task, so a pending end-of-lesson evaluation no longer blocks the start response.
+- `ai_gateway.py` logs one line per model call (provider, model, prompt size, duration, first-piece time, tokens, stop reason), so staging logs can show whether a future delay is model, prompt or network.
+- Syntax checks passed (`py_compile` and `node --check`). A new test `tests/partner/test_partner_phase3.py::test_lesson_reply_streams_as_it_is_written` covers the SSE route; the owner still needs to run pytest, rebuild the image and verify the browser flow.
+
+### Evaluation stays on the lesson page (2026-12-05)
+
+- The owner reported that after a lesson, free talk or self-test ended, the evaluation was only visible later in the reports. The lesson page did build and append the evaluation card, but `endLesson` immediately called `onEnded`, which switched back to the setup card and hid the chat.
+- The owner then asked for the evaluation to open in the same dialog the reports page uses. `ReportView.open()` is now exported, and `openReport` accepts an optional `onClose` callback.
+- `GET /v1/sessions/{id}/report` returns the same report item shape as the reports list. `GET /v1/web/student/self-tests/{id}/report` does the same for a test.
+- After a lesson or free talk ends, `lesson.js` waits for `end_status=evaluated` and opens that report dialog. Closing the dialog runs `onEnded`, so the page returns to the setup card as before. If the dialog cannot open, the summary card and a close button remain as a fallback.
+- After a self-test finishes, `student-tools.js` opens the same report dialog; closing it leaves the test card and its result in place, which is the current behavior.
+- A cancelled lesson still returns at once, because it has no evaluation.
+- The self-test already showed its result in place; `finishTest` now shows "در حال نوشتن ارزیابی…" while the synchronous finish request runs. Its "بازگشت به فهرست" button remains the way back.
+- Changed files: `src/backend/routes/learning/reports.py`, `src/backend/routes/learning/learning_aids.py`, `src/frontend/static/js/learning/report-view.js`, `src/frontend/static/js/learning/lesson.js` and `src/frontend/static/js/learning/student-tools.js`. Syntax checks passed; the owner still needs to rebuild the image and verify in the browser.
+
 ## Header: language in the profile menu, no public nav on phones (2026-12-02)
 
 - The language switch now sits as the first row of the signed-in profile menu (`buildAccountMenu` in `common.js`, styled by `.account-lang` in `app.css`). The header switch is hidden for signed-in people and stays for guests.

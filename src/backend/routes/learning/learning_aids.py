@@ -25,6 +25,7 @@ from backend.database.models import LearnerPhrase, LessonTopic, PhraseItem, Tuto
 from backend.services.learning.free_topics import suggest_topic
 from backend.services.learning.learner_analysis import ensure_analysis
 from backend.routes.accounts.web import _student_from_cookie
+from backend.routes.learning.reports import _test_item
 
 # Learner-facing learning aids: the help content library and the self-test ("خودت رو محک بزن").
 router = APIRouter(prefix="/web/student")
@@ -249,6 +250,17 @@ def end_self_test(
     student = _student_from_cookie(db, zaban_student)
     test = finish_test(db, student, owned_test(db, student, test_id))
     return _test_out(test, db)
+
+
+@router.get("/self-tests/{test_id}/report")
+def self_test_report(
+    test_id: str,
+    zaban_student: str | None = Cookie(default=None),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    # The same report item the report list uses, so the page can open the report dialog after the test ends.
+    student = _student_from_cookie(db, zaban_student)
+    return _test_item(owned_test(db, student, test_id))
 
 
 # ----- Learner details, level, progress and payments -----

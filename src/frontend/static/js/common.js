@@ -201,6 +201,52 @@ const Z = (() => {
     return data;
   }
 
+  // Reads a server-sent event stream. Each event is passed to onEvent as it arrives.
+  async function stream(path, body, onEvent) {
+    const options = {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    };
+    let res;
+    try {
+      res = await fetch(url(path), options);
+    } catch (_) {
+      throw new Error(isEnglish()
+        ? "You are offline. Check your internet connection and try again."
+        : "اینترنت شما قطع است. وضعیت اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.");
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const error = new Error(friendly(data.detail, res.status));
+      error.status = res.status;
+      throw error;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const take = (chunk) => {
+      for (const line of chunk.split("\n")) {
+        if (!line.startsWith("data: ")) continue;
+        try {
+          onEvent(JSON.parse(line.slice(6)));
+        } catch (_) { /* a broken event is ignored; the final event still arrives */ }
+      }
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let cut;
+      while ((cut = buffer.indexOf("\n\n")) !== -1) {
+        take(buffer.slice(0, cut));
+        buffer = buffer.slice(cut + 2);
+      }
+    }
+    if (buffer.trim()) take(buffer);
+  }
+
   // The server stores UTC without a timezone marker. Add "Z" so the browser converts it to local time.
   function parseUtc(iso) {
     if (!iso) return null;
@@ -1178,7 +1224,7 @@ const Z = (() => {
   }
 
   return {
-    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, refreshMenu: initSiteHeader, closeSideMore, closeAccountMenu: () => closeAccountMenu(), friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
+    url, go, pagePath, isMemberPath, confirmDialog, openPersonalDetails, request, stream, refreshMenu: initSiteHeader, closeSideMore, closeAccountMenu: () => closeAccountMenu(), friendly, parseUtc, locale, currentLang, fmtDate, fmtDateTime, el, show, showError, showDevCode, codeTimer, startResendWait, resumeResendWait, levelMeter, micPermission, micHelp, isTouchScreen: TOUCH_SCREEN, initLang, initTheme, initReveal,
     initSiteHeader, STATUS_FA, SUGGESTION_FA, LEVEL_FA, SESSION_FA,
   };
 })();

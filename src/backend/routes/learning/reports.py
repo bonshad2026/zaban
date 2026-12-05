@@ -151,6 +151,16 @@ def _test_item(t: SelfTest) -> dict:
     }
 
 
+@router.get("/sessions/{session_id}/report")
+def session_report(session_id: str, auth: Auth = Depends(get_auth), db: DBSession = Depends(get_db)) -> dict:
+    # The same item shape the report list uses, so the page can open the report dialog right after a lesson ends.
+    session = db.get(TutorSession, session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    get_student_for_auth(db, auth, session.student_id)
+    return _session_item(db, session)
+
+
 # The report kinds the learner can open: "lesson", "talk" (free talk) and "test". "all" gives every kind together.
 REPORT_KINDS = ("all", "lesson", "talk", "test")
 SESSION_KIND_OF = {"lesson": "lesson", "talk": "free"}

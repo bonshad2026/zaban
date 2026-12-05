@@ -212,3 +212,27 @@ def test_free_conversation_has_no_time_and_uses_the_free_rules(client, monkeypat
     with SessionLocal() as db:
         set_setting(db, "partner_free_rules", "")
         db.commit()
+
+
+def test_lesson_reply_streams_as_it_is_written(client, monkeypatch):
+    reply_json = json.dumps(
+        {"mode": "conversation", "reply": "Hello there", "feedback": None, "new_phrase": None, "next_action": "continue"}
+    )
+
+    def fake_stream(prompt, messages, usage, max_tokens=300):
+        usage.update(input_tokens=5, output_tokens=5)
+        for piece in (reply_json[:10], reply_json[10:20], reply_json[20:]):
+            yield piece
+
+    monkeypatch.setattr("backend.routes.learning.api.stream_complete", fake_stream)
+    student_id = _with_plan(client)
+    session_id = client.post(f"/v1/students/{student_id}/sessions", json={"duration_minutes": 20}, headers=DEMO).json()["id"]
+
+    with client.stream("POST", f"/v1/sessions/{session_id}/messages/stream", json={"content": "Hi"}, headers=DEMO) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        lines = [line for line in response.iter_lines() if line.startswith("data: ")]
+
+    deltas = "".join(json.loads(line[6:])["delta"] for line in lines if '"delta"' in line)
+    assert "Hello there" in deltas
+    assert json.loads(lines[-1][6:])["done"] is True

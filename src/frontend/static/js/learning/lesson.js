@@ -335,19 +335,51 @@ const Lesson = (() => {
     dots.setAttribute("aria-label", Z.tr("معلم در حال نوشتن است"));
     dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
     thinking.appendChild(dots);
+    let shown = null;
+    let shownText = null;
+    let final = null;
+    let streamError = "";
     try {
-      const reply = await Z.request("POST", `/v1/sessions/${S.sessionId}/messages`, { content: text });
-      thinking.remove();
-      if (reply.guarded) note(GUARD_NOTE);
-      bubble("assistant", reply.reply);
-      partnerCards(reply.partner);
-      shadowingNote(reply.shadowing);
-      (reply.warnings || []).forEach((warning) => note(warningText(warning)));
-      if (reply.rhythm) rhythmNote(reply.rhythm);
-      if (reply.seconds_left !== null && reply.seconds_left !== undefined) setTimer(reply.seconds_left);
-      await speak(reply.reply);
-      if (reply.closed) {
-        await endLesson(false, reply.notice);
+      await Z.stream(`/v1/sessions/${S.sessionId}/messages/stream`, { content: text }, (event) => {
+        if (event.delta) {
+          // The answer is shown while the model is still writing it.
+          if (!shown) {
+            thinking.remove();
+            shown = bubble("assistant", "");
+            shownText = shown.lastChild;
+          }
+          shownText.appendData(event.delta);
+          $("chat").scrollTop = $("chat").scrollHeight;
+        } else if (event.done) {
+          final = event;
+        } else if (event.error) {
+          streamError = event.error;
+        }
+      });
+      if (streamError) throw new Error(streamError);
+      if (!final) throw new Error(Z.pick("پاسخ کامل نشد. دوباره تلاش کنید.", "The reply did not finish. Please try again."));
+      if (!shown) {
+        thinking.remove();
+        shown = bubble("assistant", "");
+        shownText = shown.lastChild;
+      }
+      // Never rewrite words the learner has already seen. If the final reply is longer, only add the rest.
+      const streamed = shownText.data;
+      if (final.reply && final.reply.startsWith(streamed)) {
+        shownText.appendData(final.reply.slice(streamed.length));
+      } else if (!streamed) {
+        shownText.data = final.reply || "";
+      }
+      $("chat").scrollTop = $("chat").scrollHeight;
+      if (final.guarded) note(GUARD_NOTE);
+      partnerCards(final.partner);
+      shadowingNote(final.shadowing);
+      (final.warnings || []).forEach((warning) => note(warningText(warning)));
+      if (final.rhythm) rhythmNote(final.rhythm);
+      if (final.seconds_left !== null && final.seconds_left !== undefined) setTimer(final.seconds_left);
+      await speak(final.reply);
+      if (final.closed) {
+        await endLesson(false, final.notice);
         return;
       }
     } catch (err) {
@@ -492,8 +524,8 @@ const Lesson = (() => {
     setPhase("ended");
     $("timeLeft").textContent = "";
     note((customNote || (automatic ? Z.tr("زمان جلسه تمام شد. کار خوبی بود!") : Z.tr("جلسه تمام شد. آفرین!"))) + scoreText);
-    await showSummary(sessionId);
-    if (S.onEnded) S.onEnded(Boolean(S.free));
+    // Open the same report dialog the reports page uses. Closing it returns to the setup card.
+    await openEvaluation(sessionId, Boolean(S.free));
   }
 
   // Cancels the open lesson or free talk after a second confirmation. It is not counted, not evaluated and not kept in the reports.
@@ -524,14 +556,65 @@ const Lesson = (() => {
   // The end-of-lesson page: the summary, the five criteria and the phrases of this lesson (section 15.5).
   const CRITERIA_LABELS = { range: "دامنه", accuracy: "دقت", fluency: "روانی", interaction: "تعامل", coherence: "انسجام" };
   const PHRASE_STATUS = { seen: "دیده‌شده", used: "به‌کار رفته", mastered: "متسلط" };
+
+  async function openEvaluation(sessionId, wasFree) {
+    // The server writes the evaluation before the end request returns. A short wait covers a slow or retried run.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      let summary = null;
+      try {
+        summary = await Z.request("GET", `/v1/sessions/${sessionId}/summary`);
+      } catch (_) { /* try again below */ }
+      if (summary && summary.end_status === "evaluated") {
+        try {
+          const item = await Z.request("GET", `/v1/sessions/${sessionId}/report`);
+          if (window.ReportView && typeof window.ReportView.open === "function") {
+            window.ReportView.open(item, () => {
+              if (S.onEnded) S.onEnded(wasFree);
+            });
+            return true;
+          }
+        } catch (_) { /* fall back to the card inside the chat */ }
+        if (await showSummary(sessionId)) {
+          addCloseButton(wasFree);
+          return true;
+        }
+      }
+      if (summary && summary.end_status === "no_evaluation") {
+        note(Z.tr("ارزیابی این جلسه ثبت نشد."));
+        addCloseButton(wasFree);
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    note(Z.tr("ارزیابی هنوز آماده نشده است. می‌توانید بعداً از گزارش‌ها ببینید."));
+    addCloseButton(wasFree);
+    return false;
+  }
+
+  function addCloseButton(wasFree) {
+    const row = Z.el("div", "bubble note");
+    const close = Z.el("button", "", Z.pick("بستن و بازگشت", "Close and go back"));
+    close.type = "button";
+    close.addEventListener("click", () => {
+      if (S.onEnded) S.onEnded(wasFree);
+    });
+    row.appendChild(close);
+    $("chat").appendChild(row);
+    $("chat").scrollTop = $("chat").scrollHeight;
+  }
+
   async function showSummary(sessionId) {
     let data;
     try {
       data = await Z.request("GET", `/v1/sessions/${sessionId}/summary`);
     } catch (_) {
-      return;
+      return false;
     }
-    if (data.end_status !== "evaluated") return;
+    if (data.end_status === "no_evaluation") {
+      note(Z.tr("ارزیابی این جلسه ثبت نشد."));
+      return true;
+    }
+    if (data.end_status !== "evaluated") return false;
     const card = Z.el("div", "bubble note lesson-summary");
     card.dir = "auto";
     card.append(Z.el("strong", "", Z.tr("جمع‌بندی جلسه")), document.createElement("br"), document.createTextNode(data.summary));
@@ -547,6 +630,7 @@ const Lesson = (() => {
     }
     $("chat").appendChild(card);
     $("chat").scrollTop = $("chat").scrollHeight;
+    return true;
   }
 
   // Starts a fresh lesson. The server has already created the session.
