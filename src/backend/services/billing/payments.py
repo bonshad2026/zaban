@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timedelta
 from typing import Protocol
 
@@ -129,6 +130,30 @@ def tokens_left(guardian: Guardian | None) -> int:
 def has_active_plan(guardian: Guardian | None) -> bool:
     # The person can use the service while the paid period is running and there is any token left to spend.
     return period_is_open(guardian) and tokens_left(guardian) > 0
+
+
+def plan_days_left(guardian: Guardian | None) -> int:
+    # Whole days the paid period still has; zero once the period has ended.
+    if not period_is_open(guardian):
+        return 0
+    return max(0, math.ceil((guardian.plan_expires_at - utcnow()).total_seconds() / 86400))
+
+
+def last_confirmed_payment(db: DBSession, guardian: Guardian | None) -> Payment | None:
+    if guardian is None:
+        return None
+    return (
+        db.query(Payment)
+        .filter(Payment.guardian_id == guardian.id, Payment.status == "confirmed")
+        .order_by(Payment.confirmed_at.desc())
+        .first()
+    )
+
+
+def plan_of_payment(db: DBSession, payment: Payment | None) -> BillingPlan | None:
+    # The plan behind a payment. A token package is not a plan.
+    plan = db.get(BillingPlan, payment.plan_id) if payment else None
+    return plan if plan is not None and plan.kind == "plan" else None
 
 
 def start_plan(guardian: Guardian, plan: BillingPlan, start: datetime) -> None:

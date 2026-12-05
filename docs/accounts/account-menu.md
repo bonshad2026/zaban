@@ -14,6 +14,7 @@ This note is for any developer or AI coding agent working on the website. It des
 - **Learning tabs:** the `.tabs` nav in `student.html` stays hidden (`#appView > .tabs`). The side menu is the tab menu. On the learner page an entry clicks the page's own tab button, so no reload happens, and `history.replaceState` updates `?tab=`. The entry marked `aria-current` follows the active tab (a `MutationObserver` on `.tabs`). On the free talk page the tabs are not shown, so entries are normal links to `/student?tab=…`. The payments tab has its own main-row item and is not in the side menu.
 - **Profile menu** (opens from the round button; closes on outside click, a tap inside the framed page, or Escape):
   - زبان / Language: the first row switches between فارسی and English. Signed in, this is the only language switch; guests keep the one in the header.
+  - وضعیت پلن / Plan status: only while the plan is ending or gone. Opens the plan notice dialog (`accPlanDialog`); the badge on the photo does the same.
   - اطلاعات شخصی / Personal details: opens the profile dialog (`accInfoDialog`): photo, name, mobile (read-only, used to sign in), email, age and gender. Age and gender are also copied to the learner profile when it exists.
   - تغییر رمز عبور / Change password: opens the password dialog.
   - خروج / Sign out: asks for confirmation first (a thank-you line, then the question). Then it ends the sign-in on this browser (every role cookie).
@@ -29,6 +30,15 @@ This note is for any developer or AI coding agent working on the website. It des
 - Menu item «پلن و اعتبار» (adults only), page `/plan` (`static/pages/billing/plan.html`, `static/js/billing/plan.js`).
 - Shows the plan name, the start of the current paid period, the expiry date and the days left.
 - Data: `GET /v1/web/billing/plan`. The plan name comes from the last confirmed payment. The start date is `guardians.plan_started_at`, set in `confirm_payment` when no plan is active. A renewal before the old plan ends keeps that date.
+
+## Plan notice on the profile button
+
+- `GET /v1/web/me` returns `period_open`, `plan_expires_at`, `days_left`, `plan_warn_days`, `plan_name` and `plan_name_en`. `plan_warn_days` is the admin setting «هشدار انقضای پلن (روز مانده)» (`partner_expiry_warn_days`, default 3); `plan_days_left`, `last_confirmed_payment` and `plan_of_payment` are shared with `GET /v1/web/billing/plan`, so the number of days is written once.
+- While the plan has more days and tokens left, the header shows nothing extra. With `days_left` at or below `plan_warn_days`, or when the period has ended, or when the plan tokens are used up while the period still runs, the photo gets one red dot that pulses (12 px, 24 px hit area, no number). The number of days is read in the dialog, never on the photo.
+- The badge and the first row of the profile menu open `#accPlanDialog` in `partials/header.html`. `common.js` builds the title and the sentence in both languages (`planNotice`, `planNoticeCopy`); the dialog closes on Close, Escape or a click outside, and «خرید یا تمدید پلن» goes to `/plan`.
+- This badge is the only place the days left are shown. The learner page banner (`#planAlert`) and the note inside the chat ignore the `expiry` warning and keep only the token warnings, so the same number is never said twice.
+- An ended plan opens the dialog once per browser session (`sessionStorage` key `zaban-plan-notice`). The badge itself is not dismissible: it stays until the server reports a plan again. After a payment, `plan.js` calls `Z.initSiteHeader()` so the badge goes away without a reload.
+- Element IDs: `accPlanDialog`, `accPlanTitle`, `accPlanText`, `accPlanBuy`. Styles: `plan-dot` (with the `plan-pulse` keyframes) and `plan-item` in `css/app.css`; the red uses the `--danger` palette token, and `prefers-reduced-motion` stops the pulse. The dot sits on the top-right corner of the photo in English and the top-left corner in Persian: the header row is `dir="ltr"`, so `html[dir="rtl"]` moves it to the other side.
 
 ## Personal details fields
 

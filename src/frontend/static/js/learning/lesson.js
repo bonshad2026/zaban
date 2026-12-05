@@ -65,9 +65,9 @@ const Lesson = (() => {
     $("sendBtn").disabled = !(active && (phase === "recording" || hasText));
 
     $("endBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
-    $("cancelBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
+    // One button ends the talk, and each kind names it in its own words: a lesson, a free talk or a test.
+    $("endBtn").textContent = S.free ? Z.pick("پایان گفتگو", "End talk") : Z.pick("پایان جلسه", "End lesson");
     syncReadyDialog(phase === "ready");
-    $("cancelBtn").textContent = S.free ? Z.pick("لغو گفتگو", "Cancel talk") : Z.pick("لغو جلسه", "Cancel lesson");
     $("composerHint").textContent = S.lastError || HINT[phase] || "";
   }
 
@@ -205,8 +205,8 @@ const Lesson = (() => {
   // The plan warnings the server sends with a reply (section 13.7).
   function warningText(warning) {
     if (warning.kind === "tokens") return `توکن‌های پلن شما به ${warning.percent}٪ رسیده است. بهتر است جلسه را جمع‌بندی کنید.`;
-    if (warning.days_left === 0) return "امروز آخرین روز پلن شماست.";
-    return `پلن شما ${warning.days_left} روز دیگر تمام می‌شود.`;
+    // The days left on the plan are shown only by the badge on the profile button, not inside the chat.
+    return "";
   }
 
   // Shadowing (section 4.3): the words the browser heard are checked against the sentence to repeat. The sample voice of the accent is played on request.
@@ -402,7 +402,7 @@ const Lesson = (() => {
       if (final.guarded) note(GUARD_NOTE);
       partnerCards(final.partner);
       shadowingNote(final.shadowing);
-      (final.warnings || []).forEach((warning) => note(warningText(warning)));
+      (final.warnings || []).map(warningText).filter(Boolean).forEach((text) => note(text));
       if (final.rhythm) rhythmNote(final.rhythm);
       if (final.seconds_left !== null && final.seconds_left !== undefined) setTimer(final.seconds_left);
       await speak(final.reply);
@@ -599,32 +599,6 @@ const Lesson = (() => {
     await openEvaluation(sessionId, Boolean(S.free));
   }
 
-  // Cancels the open lesson or free talk after a second confirmation. It is not counted, not evaluated and not kept in the reports.
-  async function cancelLesson() {
-    if (!S.sessionId) return;
-    S.queued = "";
-    const free = Boolean(S.free);
-    const question = free
-      ? Z.pick("آیا از لغو این گفتگو اطمینان دارید؟", "Are you sure you want to cancel this talk?")
-      : Z.pick("آیا از لغو این جلسه اطمینان دارید؟", "Are you sure you want to cancel this lesson?");
-    const yes = await Z.confirmDialog(question, Z.pick("بله، لغو کن", "Yes, cancel"), Z.pick("نه، ادامه می‌دهم", "No, keep going"));
-    if (!yes) return;
-    try {
-      await Z.request("POST", `/v1/sessions/${S.sessionId}/cancel`);
-    } catch (err) {
-      note(err.message);
-      return;
-    }
-    stopMeter();
-    if (canSpeak) window.speechSynthesis.cancel();
-    clearInterval(S.tickTimer);
-    S.sessionId = null;
-    setPhase("ended");
-    $("timeLeft").textContent = "";
-    note(free ? Z.tr("گفتگو لغو شد.") : Z.tr("جلسه لغو شد."));
-    if (S.onEnded) S.onEnded(Boolean(S.free));
-  }
-
   // The end-of-lesson page: the summary, the five criteria and the phrases of this lesson (section 15.5).
   const CRITERIA_LABELS = { range: "دامنه", accuracy: "دقت", fluency: "روانی", interaction: "تعامل", coherence: "انسجام" };
   const PHRASE_STATUS = { seen: "دیده‌شده", used: "به‌کار رفته", mastered: "متسلط" };
@@ -781,7 +755,6 @@ const Lesson = (() => {
     $("readyCancel").addEventListener("click", cancelReady);
     $("sendBtn").addEventListener("click", send);
     $("endBtn").addEventListener("click", () => endLesson(false));
-    $("cancelBtn").addEventListener("click", cancelLesson);
     $("helpUnderstood").addEventListener("click", () => {
       if (S.phase === "your_turn") ask("I did not understand. Please explain it again, more simply.", true);
     });

@@ -140,6 +140,16 @@
   </form>
 </dialog>
 
+<!-- The plan notice: the badge on the profile button opens it. common.js fills the title and the text. -->
+<dialog id="accPlanDialog" class="account-dialog" aria-labelledby="accPlanTitle">
+  <h2 id="accPlanTitle"></h2>
+  <p id="accPlanText" class="muted"></p>
+  <div class="dialog-actions">
+    <button type="button" class="ghost" data-close data-fa="بستن" data-en="Close">بستن</button>
+    <button type="button" id="accPlanBuy" data-fa="خرید یا تمدید پلن" data-en="Buy or renew a plan">خرید یا تمدید پلن</button>
+  </div>
+</dialog>
+
 <!-- Sign-out asks first. The thank-you line is always shown; the question text is set by common.js. -->
 <dialog id="accSignOutDialog" class="account-dialog" aria-labelledby="signOutTitle">
   <h2 id="signOutTitle" data-fa="خروج از حساب" data-en="Sign out">خروج از حساب</h2>

@@ -110,6 +110,8 @@
       node.textContent = t("پرداخت انجام نشد. دلیل آن را در بخش پرداخت‌ها ببینید.", "The payment did not go through. See the reason in the payments page.");
     }
     history.replaceState(null, "", location.pathname);
+    // The plan may have just changed, so the header badge and its notice are drawn again.
+    Z.initSiteHeader();
   }
 
   async function load() {

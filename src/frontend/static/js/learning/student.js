@@ -103,10 +103,8 @@
     // The period can still be running with every plan token spent; the bought tokens go on, or a new plan is booked.
     if (alert.kind === "tokens_used") return Z.pick("توکن‌های پلن شما تمام شده است. برای ادامه، توکن شارژ کنید یا پلن تازه بخرید.", "Your plan tokens are used up. Buy tokens to continue, or buy a new plan.");
     if (alert.kind === "tokens") return Z.pick(`فقط ${alert.remaining_percent}٪ از توکن‌های پلن شما باقی مانده است.`, `Only ${alert.remaining_percent}% of your plan tokens are left.`);
-    if (alert.kind === "expiry") {
-      if (alert.days_left <= 0) return Z.pick("پلن شما امروز اعتبارش را از دست می‌دهد.", "Your plan expires today.");
-      return Z.pick(`پلن شما ${alert.days_left} روز دیگر اعتبارش را از دست می‌دهد.`, `Your plan expires in ${alert.days_left} days.`);
-    }
+    // The days left on the plan are shown only by the badge on the profile button, so this banner leaves them out.
+    if (alert.kind === "expiry") return "";
     return "";
   }
 

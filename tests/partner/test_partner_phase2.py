@@ -218,7 +218,7 @@ def test_a_malformed_judge_reply_is_asked_again(client, monkeypatch):
     calls = {"judge": 0}
 
     def complete(system, messages, max_tokens=300):
-        if "ارزیابی مهارت گفتاری" in system:
+        if "ارزیاب مهارت گفتاری" in system:
             calls["judge"] += 1
             text = "not json" if calls["judge"] == 1 else _summary(accuracy="B1")
         else:

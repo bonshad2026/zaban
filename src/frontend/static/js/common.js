@@ -143,6 +143,11 @@ const Z = (() => {
     return document.documentElement.lang === "en";
   }
 
+  // The sentence in the language the page is showing. Used for text built in code.
+  function pick(fa, en) {
+    return isEnglish() ? en : fa;
+  }
+
   // Picks the message in the language the page is showing, so Persian pages stay Persian.
   function friendly(detail, status) {
     const english = isEnglish();
@@ -654,7 +659,7 @@ const Z = (() => {
 
   function setupAccountForms(onSaved) {
     setupTeacherForm();
-    document.querySelectorAll("#accInfoDialog [data-close], #accPasswordDialog [data-close], #accSignOutDialog [data-close], #accTeacherDialog [data-close]").forEach((button) => {
+    document.querySelectorAll("#accInfoDialog [data-close], #accPasswordDialog [data-close], #accSignOutDialog [data-close], #accTeacherDialog [data-close], #accPlanDialog [data-close]").forEach((button) => {
       button.addEventListener("click", () => button.closest("dialog").close());
     });
     // A click on the grey area outside a dialog closes it. Clicks inside the box have another target.
@@ -775,8 +780,98 @@ const Z = (() => {
   let onProfileSaved = () => {};
   let headerWired = false;
 
+  // The plan notice: a badge on the profile button while the plan is ending or gone, and a dialog behind it.
+  // The numbers come from GET /v1/web/me, so the server stays the only place that decides a plan's state.
+  function planNotice(me) {
+    const days = Number(me.days_left || 0);
+    const warnDays = Number(me.plan_warn_days || 7);
+    const tokens = Number(me.plan_tokens_left || 0) + Number(me.extra_tokens_left || 0);
+    const base = {
+      days,
+      expires: me.plan_expires_at || null,
+      name: me.plan_name || "",
+      nameEn: me.plan_name_en || me.plan_name || "",
+    };
+    if (!me.period_open) return { ...base, kind: "ended" };
+    if (tokens <= 0) return { ...base, kind: "tokens" };
+    if (days <= warnDays) return { ...base, kind: "ending" };
+    return null;
+  }
+
+  function planDays(notice) {
+    return notice.days.toLocaleString(isEnglish() ? "en-US" : "fa-IR");
+  }
+
+  function planBadgeLabel(notice) {
+    if (notice.kind === "ended") return pick("پلن فعالی ندارید", "No active plan");
+    if (notice.kind === "tokens") return pick("اعتبار توکن‌های پلن تمام شده است", "Your plan tokens are used up");
+    return pick(`${planDays(notice)} روز تا پایان پلن`, `${planDays(notice)} days left on your plan`);
+  }
+
+  function planMenuLabel(notice) {
+    if (notice.kind === "ended") return pick("وضعیت پلن — پلن فعالی ندارید", "Plan status — no active plan");
+    if (notice.kind === "tokens") return pick("وضعیت پلن — توکن‌ها تمام شده", "Plan status — tokens are used up");
+    return pick(`وضعیت پلن — ${planDays(notice)} روز باقی مانده`, `Plan status — ${planDays(notice)} days left`);
+  }
+
+  function planNoticeCopy(notice) {
+    const days = planDays(notice);
+    const date = notice.expires ? fmtDate(notice.expires) : "";
+    const name = isEnglish() ? notice.nameEn : notice.name;
+    if (notice.kind === "ended") {
+      return notice.expires
+        ? {
+            title: pick("پلن فعالی ندارید", "Your plan has ended"),
+            text: pick(
+              "دورهٔ پلن شما به پایان رسیده است. برای ادامهٔ یادگیری یک پلن بخرید یا پلن قبلی را تمدید کنید.",
+              "Your plan period has ended. Buy a plan or renew the last one to keep learning.",
+            ),
+          }
+        : {
+            title: pick("پلن فعالی ندارید", "No active plan"),
+            text: pick(
+              "هنوز پلن فعالی ندارید. برای شروع یادگیری یک پلن بخرید.",
+              "You do not have an active plan yet. Buy a plan to start learning.",
+            ),
+          };
+    }
+    if (notice.kind === "tokens") {
+      return {
+        title: pick("اعتبار توکن‌های پلن تمام شده", "Your plan tokens are used up"),
+        text: pick(
+          `${days} روز از دوره باقی مانده است (تا ${date})، اما توکن‌های پلن مصرف شده‌اند. یک بستهٔ شارژ بخرید یا پلن بعدی را رزرو کنید.`,
+          `${days} days are left in this period (until ${date}), but the plan tokens are used up. Buy a token package or book the next plan.`,
+        ),
+      };
+    }
+    return {
+      title: pick("پلن شما رو به پایان است", "Your plan is ending soon"),
+      text: pick(
+        `${days} روز از اعتبار پلن${name ? ` «${name}»` : ""} باقی مانده است (تا ${date}). برای اینکه درس‌ها قطع نشود، پلن را تمدید کنید.`,
+        `${days} days are left on your${name ? ` "${name}"` : ""} plan (until ${date}). Renew it so your lessons do not stop.`,
+      ),
+    };
+  }
+
+  let currentPlanNotice = null;
+
+  function renderPlanNotice() {
+    const dialog = byId("accPlanDialog");
+    if (!dialog || !currentPlanNotice) return;
+    const copy = planNoticeCopy(currentPlanNotice);
+    byId("accPlanTitle").textContent = copy.title;
+    byId("accPlanText").textContent = copy.text;
+  }
+
+  function openPlanNotice(notice) {
+    currentPlanNotice = notice;
+    renderPlanNotice();
+    const dialog = byId("accPlanDialog");
+    if (dialog && !dialog.open) dialog.showModal();
+  }
+
   // The profile photo in the header. Its menu holds the account items and sign-out.
-  function buildAccountMenu(signedIn, avatarSrc, name) {
+  function buildAccountMenu(signedIn, avatarSrc, name, notice) {
     const wrap = el("div", "account-menu");
     const avatar = el("button", "avatar-btn");
     avatar.type = "button";
@@ -809,6 +904,17 @@ const Z = (() => {
       list.classList.remove("is-open");
       avatar.setAttribute("aria-expanded", "false");
     };
+    // The plan row is the first account item, so the way to the plan page is never hidden.
+    if (notice) {
+      const planRow = el("button", "account-item plan-item", planMenuLabel(notice));
+      planRow.type = "button";
+      planRow.setAttribute("role", "menuitem");
+      planRow.addEventListener("click", () => {
+        close();
+        openPlanNotice(notice);
+      });
+      list.appendChild(planRow);
+    }
     const addItem = (fa, en, action, extraClass) => {
       const item = labelled("button", extraClass ? `account-item ${extraClass}` : "account-item", null, fa, en);
       item.type = "button";
@@ -852,6 +958,19 @@ const Z = (() => {
     });
     closeAccountMenu = close;
     wrap.append(avatar, list);
+    // The dot sits on the corner of the photo and opens the plan notice instead of the menu.
+    // It carries no number: the days are read in the dialog.
+    if (notice) {
+      const dot = el("button", "plan-dot");
+      dot.type = "button";
+      dot.setAttribute("aria-label", planBadgeLabel(notice));
+      dot.append(el("span", "plan-dot-core"));
+      dot.addEventListener("click", () => {
+        close();
+        openPlanNotice(notice);
+      });
+      wrap.append(dot);
+    }
     return { wrap, avatar };
   }
 
@@ -878,6 +997,8 @@ const Z = (() => {
     }
     const greeting = me.name;
     const teaches = me.students || 0;
+    // Inside the member frame the header is hidden and the shell owns it, so the notice is drawn only there.
+    const notice = inFrame ? null : planNotice(me);
 
     // The logo and the home link go to the public home page for everyone, signed in or not.
 
@@ -889,9 +1010,18 @@ const Z = (() => {
     box.replaceChildren();
     // The photo comes first and opens the account menu; the name follows it.
     const nameNode = el("span", "site-greeting", greeting);
-    const menu = buildAccountMenu(signedIn, profile.avatar, greeting);
+    const menu = buildAccountMenu(signedIn, profile.avatar, greeting, notice);
     box.append(menu.wrap, nameNode);
     box.dataset.state = "member";
+    // An ended plan shows the notice once per browser session, so it is seen without hunting for the badge.
+    if (notice && notice.kind === "ended") {
+      let seen = false;
+      try { seen = sessionStorage.getItem("zaban-plan-notice") === "1"; } catch (_) { /* storage blocked */ }
+      if (!seen) {
+        try { sessionStorage.setItem("zaban-plan-notice", "1"); } catch (_) { /* storage blocked */ }
+        openPlanNotice(notice);
+      }
+    }
     // Signed in, the language switch lives in the profile menu; guests keep it in the header.
     const headerLang = document.querySelector("#siteTools .lang-menu");
     if (headerLang) headerLang.hidden = true;
@@ -910,6 +1040,15 @@ const Z = (() => {
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") closeAccountMenu();
       });
+      // The plan dialog is filled in code, so a language change redraws its words.
+      document.addEventListener("zaban:lang", renderPlanNotice);
+      const planBuy = byId("accPlanBuy");
+      if (planBuy) {
+        planBuy.addEventListener("click", () => {
+          byId("accPlanDialog").close();
+          go("/plan");
+        });
+      }
     }
 
     // The side menu of the signed-in area. Every learning tab is an entry of its own, next to the account pages.

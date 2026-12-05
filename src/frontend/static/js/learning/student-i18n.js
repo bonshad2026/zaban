@@ -63,6 +63,7 @@
  "۳۰ دقیقه": "30 minutes",
  "شروع جلسه": "Start lesson",
  "پایان جلسه": "End lesson",
+ "پایان گفتگو": "End talk",
  "میکروفون": "Microphone",
  "ارسال": "Send",
  "پاسخ صوتی معلم": "your teacher's spoken reply",

@@ -230,7 +230,13 @@ def test_use_with_a_correction_on_the_phrase_is_not_clean(client):
         student = _new_student(db)
         item = _library_phrase(db, text)
         session = _session(db, student)
-        corrected = parse_output(_json_reply(feedback={"error_type": "article", "original": text, "better": text + "!"}))
+        # The correction must change the words: punctuation alone is not a correction any more.
+        corrected = parse_output(_json_reply(feedback={
+            "error_type": "article",
+            "original": text,
+            "better": text.replace("great", "amazing"),
+            "reason": "“amazing” is the stronger word here.",
+        }))
         apply_turn(db, student, session.id, corrected, text, utcnow())
         row = db.query(LearnerPhrase).filter_by(student_id=student.id, phrase_id=item.id).one()
         assert row.clean_sessions == 0 and row.status == "used"

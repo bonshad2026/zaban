@@ -1,5 +1,3 @@
-import math
-
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -14,9 +12,12 @@ from backend.services.billing.payments import (
     extra_tokens_left,
     get_gateway,
     has_active_plan,
+    last_confirmed_payment,
     mark_failed,
     mark_paid,
     period_is_open,
+    plan_days_left,
+    plan_of_payment,
     plan_tokens_left,
     queued_plan_count,
     tokens_left,
@@ -93,18 +94,11 @@ def current_plan(zaban_student: str | None = Cookie(default=None), db: DBSession
     guardian = _guardian_from_cookie(db, zaban_student)
     # A plan that was paid for while another one was running starts here, the moment its turn comes.
     activate_due_reservations(db, guardian)
-    last = (
-        db.query(Payment)
-        .filter(Payment.guardian_id == guardian.id, Payment.status == "confirmed")
-        .order_by(Payment.confirmed_at.desc())
-        .first()
-    )
-    plan = db.get(BillingPlan, last.plan_id) if last else None
-    if plan is not None and plan.kind != "plan":
-        plan = None
+    last = last_confirmed_payment(db, guardian)
+    plan = plan_of_payment(db, last)
     active = has_active_plan(guardian)
     expires = guardian.plan_expires_at
-    days_left = max(0, math.ceil((expires - utcnow()).total_seconds() / 86400)) if active else 0
+    days_left = plan_days_left(guardian)
     started = guardian.plan_started_at or (last.confirmed_at if last else None)
     allowance = guardian.plan_token_allowance or 0
     used = guardian.plan_tokens_used or 0

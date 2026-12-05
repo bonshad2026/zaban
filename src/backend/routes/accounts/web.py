@@ -19,11 +19,15 @@ from backend.services.billing.payments import (
     activate_due_reservations,
     extra_tokens_left,
     has_active_plan,
+    last_confirmed_payment,
     period_is_open,
+    plan_days_left,
+    plan_of_payment,
     plan_tokens_left,
     require_plan,
     tokens_left,
 )
+from backend.services.partner.partner_settings import partner_value
 from backend.services.accounts.tenants import platform_tenant
 
 # Sign-in endpoints for the website. They set an HttpOnly cookie, so the browser never holds an API key.
@@ -362,12 +366,25 @@ def me(
     guardian = _guardian_from_cookie(db, zaban_student)
     activate_due_reservations(db, guardian)
     self_profile = _self_profile(db, guardian)
+    plan = plan_of_payment(db, last_confirmed_payment(db, guardian))
+    # The badge uses the administrator's own warning window, so the panel stays the one place that sets it.
+    try:
+        plan_warn_days = max(0, int(partner_value(db, "partner_expiry_warn_days")))
+    except ValueError:
+        plan_warn_days = 0
     return {
         "role": "student",
         "name": guardian.full_name,
         "id": self_profile.id if self_profile else None,
         "has_own_learning": self_profile is not None,
         "has_active_plan": has_active_plan(guardian),
+        # The header badge and its dialog read these: the period, the days left, and the plan the adult is on.
+        "period_open": period_is_open(guardian),
+        "plan_expires_at": guardian.plan_expires_at.isoformat() if guardian.plan_expires_at else None,
+        "days_left": plan_days_left(guardian),
+        "plan_warn_days": plan_warn_days,
+        "plan_name": plan.name if plan else None,
+        "plan_name_en": (plan.name_en or plan.name) if plan else None,
         "plan_tokens_left": plan_tokens_left(guardian),
         "extra_tokens_left": extra_tokens_left(guardian),
         # How many adults chose this adult as their teacher. The header shows "My students" from one.

@@ -1,5 +1,45 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## The plan notice is one red pulsing dot (2026-12-05)
+
+- The owner did not want a number on the profile photo. The badge is now a single red dot (12 px inside a 24 px button) on the corner of the avatar, with a slow pulse: it scales from 1 to 1.3 and a ring fades out, every 1.8 s. `prefers-reduced-motion` stops the pulse.
+- The dot shows for every state (plan ending, period ended, tokens used up) and carries no text; the days are read in `#accPlanDialog`. The first row of the profile menu is red as well and still names the state.
+- `planNotice` no longer returns `critical`; `common.js` appends `button.plan-dot` instead of `plan-badge`, and `css/app.css` has `plan-dot` with the `plan-pulse` keyframes using `color-mix` on `--danger`.
+- The dot sits on the corner that faces the name: top-left in Persian, top-right in English. The header row is `dir="ltr"`, so the side is set by `html[dir="rtl"]` in `css/app.css`, not by `inset-inline-end`.
+- Files: `src/frontend/static/js/common.js`, `src/frontend/static/css/app.css`, `docs/accounts/account-menu.md`.
+- Checked in the in-app browser with the real `app.css` and Bootstrap: the dot lands top-left under `dir="rtl"` and top-right under `dir="ltr"`. Not verified: the owner still needs to rebuild the image and look at the pulse on a phone (where the avatar is 36 px) and with reduced motion on.
+
+## The plan days are shown once, on the profile badge (2026-12-05)
+
+- The owner saw the plan notice twice with different numbers: the badge said 2 days and the learner page said 1. The badge uses `plan_days_left` (rounded up, the same as the plan page); `partner_budget.warnings` rounds down.
+- The badge is now the only place the days left are shown. `student.js` (`planAlertText`) and `lesson.js` (`warningText`) return nothing for `kind: "expiry"`; the learner banner and the chat note keep only the token warnings. The API still returns the expiry warning, so customer API clients are unchanged.
+- The badge threshold now comes from the admin setting «هشدار انقضای پلن (روز مانده)» (`partner_expiry_warn_days`, default 3) through `plan_warn_days` in `GET /v1/web/me`; the temporary `PLAN_NOTICE_DAYS` constant is gone.
+- Files: `src/backend/routes/accounts/web.py`, `src/backend/services/billing/payments.py`, `src/frontend/static/js/learning/student.js`, `src/frontend/static/js/learning/lesson.js`, `docs/accounts/account-menu.md`, `docs/partner/conversation-partner.md`/`.html`.
+- Not verified: the owner still needs to rebuild the image and check that only the badge shows the days, on a computer and a phone.
+
+## Partner tests match the correction rules (2026-12-05)
+
+- Two tests still described the behaviour before `d68bd7b` and failed. `test_use_with_a_correction_on_the_phrase_is_not_clean` now sends a real correction (`great` → `amazing`, with a reason) instead of adding `!`, which `phrase_key` normalises away. `test_a_malformed_judge_reply_is_asked_again` detects the judge with «ارزیاب مهارت گفتاری», the wording of the default evaluation prompt, instead of «ارزیابی مهارت گفتاری».
+- Full suite after the fix: 350 passed.
+
+## Plan notice on the profile button (2026-12-05)
+
+- The owner asked for a notification on the profile button while the plan is running out or gone: a number of days on the photo, a dialog behind it, closable, and kept until a plan is bought.
+- `GET /v1/web/me` now also returns `period_open`, `plan_expires_at`, `days_left`, `plan_warn_days`, `plan_name` and `plan_name_en`. `PLAN_NOTICE_DAYS = 7` and the helpers `plan_days_left`, `last_confirmed_payment` and `plan_of_payment` live in `services/billing/payments.py` and are shared with `GET /v1/web/billing/plan`, so the rule is written once.
+- `common.js` (`planNotice`, `planNoticeCopy`, `openPlanNotice`) draws an amber badge with the days left when 7 days or fewer remain, and a red `!` when the period has ended or the plan tokens are used up. The badge and the first row of the profile menu open `#accPlanDialog` in `partials/header.html`; it closes on Close, Escape or a click outside, and its main button goes to `/plan`.
+- An ended plan opens the dialog once per browser session (`sessionStorage` key `zaban-plan-notice`). The badge stays until the server reports a plan again; after a payment `plan.js` calls `Z.initSiteHeader()` so it goes away without a reload.
+- New palette tokens `--danger` and `--danger-soft` in `css/app.css`.
+- Files: `src/backend/services/billing/payments.py`, `src/backend/routes/billing/billing.py`, `src/backend/routes/accounts/web.py`, `src/frontend/static/partials/header.html`, `src/frontend/static/js/common.js`, `src/frontend/static/js/billing/plan.js`, `src/frontend/static/css/app.css`, `docs/accounts/account-menu.md`.
+- Not verified: the owner still needs to rebuild the image and check the badge, the dialog and the once-per-session open on a computer and a phone. No test covers the new `/me` fields yet.
+
+## One end button for a lesson, a talk and a test (2026-12-05)
+
+- The owner did not understand the second button («لغو جلسه» / «لغو گفتگو») next to «پایان جلسه» and asked for one button whose words match the context: «پایان جلسه» in a lesson, «پایان گفتگو» in a free talk, «پایان آزمون» in a test.
+- The top row of the lesson card now has only `#endBtn`; `render()` sets its label from `S.free`. The test keeps `#testFinish`.
+- `cancelLesson()` and its click handler are removed. Cancelling before the talk starts still works through «انصراف» in `#readyDialog` (`cancelReady`, `POST /v1/sessions/{id}/cancel`).
+- Files: `src/frontend/static/pages/learning/student.html`, `src/frontend/static/js/learning/lesson.js`, `src/frontend/static/js/learning/student-i18n.js`.
+- Not verified: the owner still needs to rebuild the image and check a free talk and a lesson on a phone.
+
 ## Phone keyboard opens in the lesson chat (2026-12-05)
 
 - The owner reported that on a phone the lesson chat could not be typed in: tapping the message box did not open the keyboard, so a transcribed voice message could not be corrected and writing could not be practised.
