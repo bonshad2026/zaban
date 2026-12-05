@@ -34,6 +34,7 @@ const Lesson = (() => {
     endsAt: 0,
     tickTimer: null,
     onEnded: null,
+    queued: "",
   };
 
   // The window waits in the middle of the chat screen until the learner starts or cancels. Escape does not close it.
@@ -45,6 +46,9 @@ const Lesson = (() => {
 
   function render() {
     const phase = S.phase;
+    // The learner can type at any time during a lesson, even while the teacher is thinking or speaking,
+    // so the box stays editable and a tap on a phone always opens the keyboard.
+    const active = Boolean(S.sessionId) && phase !== "idle" && phase !== "ready" && phase !== "ended";
     const writable = phase === "your_turn" || phase === "recording";
     const [chipText, chipClass] = CHIP[phase] || CHIP.ended;
     $("turnChip").textContent = chipText;
@@ -54,11 +58,11 @@ const Lesson = (() => {
     $("micBtn").classList.toggle("is-recording", phase === "recording");
     $("micBtn").setAttribute("aria-pressed", String(phase === "recording"));
 
-    $("msgInput").disabled = !writable;
-    $("msgInput").readOnly = phase === "recording";
+    $("msgInput").disabled = !active;
+    $("msgInput").readOnly = false;
 
     const hasText = $("msgInput").value.trim().length > 0;
-    $("sendBtn").disabled = !(phase === "recording" || (phase === "your_turn" && hasText));
+    $("sendBtn").disabled = !(active && (phase === "recording" || hasText));
 
     $("endBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
     $("cancelBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
@@ -412,7 +416,15 @@ const Lesson = (() => {
     }
     if (S.phase !== "ended") {
       setPhase("your_turn");
-      if ($("autoListen").checked) {
+      // A message typed while the teacher was busy is sent now, as soon as the learner's turn comes.
+      if (S.queued) {
+        const text = S.queued;
+        S.queued = "";
+        submit(text);
+        return;
+      }
+      // Do not open the microphone when the learner has already typed something.
+      if ($("autoListen").checked && !$("msgInput").value.trim()) {
         await speechIdle();
         if (S.phase === "your_turn") startRecording(false);
       }
@@ -429,16 +441,30 @@ const Lesson = (() => {
     if (S.phase === "recording") {
       // Stop listening first. The final words arrive in onend, which then sends them.
       S.pendingSend = true;
-      S.recognizer.stop();
+      if (S.recognizer) S.recognizer.stop();
       return;
     }
-    submit($("msgInput").value.trim());
+    const text = $("msgInput").value.trim();
+    if (!text) return;
+    if (S.phase === "your_turn") {
+      submit(text);
+      return;
+    }
+    if (S.phase === "waiting" || S.phase === "speaking") {
+      // The teacher is still busy. Keep the message and send it when the learner's turn comes.
+      S.queued = text;
+      $("msgInput").value = "";
+      render();
+      note(Z.pick("پیامت آماده است. وقتی نوبتت شد فرستاده می‌شود.", "Your message is ready. It will be sent when it is your turn."));
+    }
   }
 
   async function startRecording(userInitiated) {
     // One recognizer at a time: a second start while one is opening throws and leaves the microphone closed.
     if (!SpeechRec || S.phase !== "your_turn" || S.requestingMic || S.recognizer) return;
     S.lastError = "";
+    // The microphone takes the stage: put the phone's keyboard away while the learner speaks.
+    $("msgInput").blur();
     if (!window.isSecureContext) {
       S.lastError = Z.pick(
         "دسترسی به میکروفون ممکن نشد. برای راهنما روی میکروفون بزنید یا تایپ کنید.",
@@ -478,6 +504,7 @@ const Lesson = (() => {
     const speech = {};
 
     rec.onresult = (event) => {
+      if (S.phase !== "recording") return;
       const spoken = Z.speechTranscript(event, speech);
       $("msgInput").value = `${S.base}${spoken}`.trimStart();
       render();
@@ -550,6 +577,7 @@ const Lesson = (() => {
 
   async function endLesson(automatic, customNote) {
     if (!S.sessionId || S.phase === "ended") return;
+    S.queued = "";
     if (S.recognizer) S.recognizer.abort();
     stopMeter();
     if (canSpeak) window.speechSynthesis.cancel();
@@ -574,6 +602,7 @@ const Lesson = (() => {
   // Cancels the open lesson or free talk after a second confirmation. It is not counted, not evaluated and not kept in the reports.
   async function cancelLesson() {
     if (!S.sessionId) return;
+    S.queued = "";
     const free = Boolean(S.free);
     const question = free
       ? Z.pick("آیا از لغو این گفتگو اطمینان دارید؟", "Are you sure you want to cancel this talk?")
@@ -682,6 +711,7 @@ const Lesson = (() => {
     S.sessionId = session.id;
     S.askedTimeUp = false;
     S.lastError = "";
+    S.queued = "";
     $("chat").innerHTML = "";
     showClock(session);
     setPhase("ready");
@@ -723,6 +753,7 @@ const Lesson = (() => {
   function resume(session) {
     S.sessionId = session.id;
     S.lastError = "";
+    S.queued = "";
     $("chat").innerHTML = "";
     for (const message of session.messages) {
       if (message.role === "user" && message.content === OPENING) continue;
@@ -761,7 +792,20 @@ const Lesson = (() => {
     settings.addEventListener("click", (event) => {
       if (event.target === settings) settings.close();
     });
-    $("msgInput").addEventListener("input", render);
+    // Tapping the message box while the microphone is on stops listening, so the learner can correct
+    // the transcribed text or type instead. Typing does the same: the microphone never overwrites the keyboard.
+    const takeOverTyping = () => {
+      if (S.phase !== "recording" || !S.recognizer) return;
+      S.pendingSend = false;
+      const rec = S.recognizer;
+      setPhase("your_turn");
+      rec.stop();
+    };
+    $("msgInput").addEventListener("focus", takeOverTyping);
+    $("msgInput").addEventListener("input", () => {
+      takeOverTyping();
+      render();
+    });
     // Enter only makes a new line. A message is sent only by the send button.
     render();
   }

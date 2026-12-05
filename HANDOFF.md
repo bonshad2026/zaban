@@ -1,5 +1,15 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Phone keyboard opens in the lesson chat (2026-12-05)
+
+- The owner reported that on a phone the lesson chat could not be typed in: tapping the message box did not open the keyboard, so a transcribed voice message could not be corrected and writing could not be practised.
+- Cause: `lesson.js` set `#msgInput.disabled` whenever it was not the learner's turn, and `readOnly` while recording. A disabled field cannot take focus, and a read-only field does not open the phone keyboard.
+- `render()` now keeps the box editable for the whole open session (`waiting`, `speaking`, `your_turn`, `recording`). Sending while the teacher is thinking or speaking queues the text and sends it as soon as the learner's turn comes. Auto-listen is skipped when the learner has already typed something.
+- Tapping or typing in the box while the microphone is on stops listening, so the learner can edit the transcript or type from scratch. The microphone never overwrites keyboard input.
+- The owner did not want a close button or extra close gestures: the phone's own back/hide key closes the keyboard, and no icon is added next to Send.
+- Tester checklist updated in both copies: `LES-04` now expects a message typed while the teacher is replying to be queued, and new `UI-07` checks that a phone tap opens the keyboard during the lesson and that no extra close button exists.
+- Changed files: `src/frontend/static/js/learning/lesson.js`, `docs/testing/po-test-plan.md`/`.html`. Syntax checks passed; the owner still needs to rebuild the image and test on a phone.
+
 ## Talk settings is only a gear icon (2026-12-05)
 
 - The owner asked to drop the visible "تنظیمات گفتگو" label and keep only the gear, so it takes less room on a phone.
