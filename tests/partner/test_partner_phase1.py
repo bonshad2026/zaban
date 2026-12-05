@@ -165,6 +165,40 @@ def test_error_is_counted_and_logged(client):
         db.rollback()
 
 
+def test_feedback_reason_is_kept():
+    turn = parse_output(_json_reply(feedback={"error_type": "tense", "original": "I go yesterday", "better": "I went yesterday", "reason": "Past time needs the past tense."}))
+    assert turn.feedback["reason"] == "Past time needs the past tense."
+
+
+def test_feedback_not_quoted_from_the_message_is_dropped(client):
+    with SessionLocal() as db:
+        student = _new_student(db)
+        session = _session(db, student)
+        turn = parse_output(_json_reply(feedback={"error_type": "tense", "original": "I go yesterday", "better": "I went yesterday"}))
+        apply_turn(db, student, session.id, turn, "I went to the park", utcnow())
+        assert turn.feedback is None
+        assert db.query(LearnerError).filter_by(student_id=student.id).count() == 0
+        assert db.query(SessionLogEntry).filter_by(session_id=session.id, kind="error").count() == 0
+        db.rollback()
+
+
+def test_feedback_with_the_same_better_is_dropped(client):
+    with SessionLocal() as db:
+        student = _new_student(db)
+        session = _session(db, student)
+        turn = parse_output(_json_reply(feedback={"error_type": "article", "original": "I go yesterday", "better": "I go yesterday."}))
+        apply_turn(db, student, session.id, turn, "I go yesterday", utcnow())
+        assert turn.feedback is None
+        assert db.query(LearnerError).filter_by(student_id=student.id).count() == 0
+        db.rollback()
+
+
+def test_contract_asks_for_a_reason_and_an_exact_quote():
+    assert '"reason"' in partner_prompt.CONTRACT
+    assert "copied word for word" in partner_prompt.CONTRACT
+    assert "Never give in" in partner_prompt.CORE_RULES
+
+
 def test_new_phrase_outside_library_goes_to_review_queue(client):
     with SessionLocal() as db:
         student = _new_student(db)

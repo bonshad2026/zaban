@@ -673,6 +673,9 @@
             Z.el("strong", "", tr("جمله‌ی شما")), document.createTextNode(`: ${message.feedback.original}`), document.createElement("br"),
             Z.el("strong", "", tr("نسخه‌ی درست‌تر")), document.createTextNode(`: ${message.feedback.better}`),
           );
+          if (message.feedback.reason) {
+            card.append(document.createElement("br"), Z.el("strong", "", tr("دلیل")), document.createTextNode(`: ${message.feedback.reason}`));
+          }
           nodes.push(card);
         }
         if (message.role === "assistant" && message.new_phrase) {

@@ -224,6 +224,7 @@
  "گفتگوی آزاد با معلم": "Free talk with your teacher",
  "نسخه‌ی درست‌تر": "Better version",
  "جمله‌ی شما": "Your sentence",
+ "دلیل": "Reason",
  "عبارت تازه": "New phrase",
  "کاربرد": "Use it when",
  "زمان تمام شد، ادامه می‌دهی؟": "Time is up. Do you want to go on?",

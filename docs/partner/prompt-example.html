@@ -284,7 +284,7 @@ Answer only with JSON in this shape, nothing else:
 {
   "mode": "conversation",
   "reply": "your message to the learner",
-  "feedback": {"error_type": "tense | word_order | preposition | literal_translation | article | register | pronunciation", "original": "...", "better": "..."} or null,
+  "feedback": {"error_type": "tense | word_order | preposition | literal_translation | article | register | pronunciation", "original": "the learner's sentence, copied word for word", "better": "...", "reason": "one short sentence naming the rule"} or null,
   "new_phrase": {"text": "...", "situation": "...", "register": "formal | neutral | casual"} or null,
   "next_action": "continue | switch_mode | ask_learner | end"
 }</code></pre></div>
@@ -312,8 +312,9 @@ This session so far: no errors, no phrases used yet.</code></pre></div>
   "reply": "Yum! You cooked pasta and went to buy fresh tomatoes. Where do you usually buy them?",
   "feedback": {
     "error_type": "tense",
-    "original": "I cook pasta ... I go to buy fresh tomatoes",
-    "better": "I cooked pasta ... I went to buy fresh tomatoes"
+    "original": "I cook pasta. It was very delicious, I go to buy fresh tomatoes.",
+    "better": "I cooked pasta. It was very delicious, I went to buy fresh tomatoes.",
+    "reason": "Past actions need the past tense: cooked and went."
   },
   "new_phrase": null,
   "next_action": "continue"
@@ -420,7 +421,7 @@ Answer only with JSON in this shape, nothing else:
 {
   "mode": "conversation | translation | phrases",
   "reply": "your message to the learner",
-  "feedback": {"error_type": "tense | word_order | preposition | literal_translation | article | register | pronunciation", "original": "...", "better": "..."} or null,
+  "feedback": {"error_type": "tense | word_order | preposition | literal_translation | article | register | pronunciation", "original": "the learner's sentence, copied word for word", "better": "...", "reason": "one short sentence naming the rule"} or null,
   "new_phrase": {"text": "...", "situation": "...", "register": "formal | neutral | casual"} or null,
   "next_action": "continue | switch_mode | ask_learner | end"
 }</code></pre></div>

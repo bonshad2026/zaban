@@ -1,5 +1,6 @@
 # Writes what one valid partner answer says about the learner (docs/partner/conversation-partner.md, sections 3.1, 3.2, 3.3 and 13.3).
 # Only a valid answer reaches this code. Nothing here runs for a plain-text answer.
+import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session as DBSession
@@ -8,6 +9,19 @@ from backend.database.models import LearnerError, LearnerPhrase, PhraseItem, Phr
 from backend.services.partner.partner_output import PartnerTurn
 from backend.services.partner.partner_phrases import phrase_settings
 from backend.services.partner.phrase_library import phrase_key
+
+logger = logging.getLogger(__name__)
+
+
+def _feedback_is_real(feedback: dict, user_text: str) -> bool:
+    # The model must quote the learner's own sentence. A correction that is not in the message is invented,
+    # so it is dropped before it is shown or counted as an error.
+    original = phrase_key(feedback["original"])
+    better = phrase_key(feedback["better"])
+    said = phrase_key(user_text)
+    if not original or not better or original == better:
+        return False
+    return f" {original} " in f" {said} "
 
 
 def _padded(text: str) -> str:
@@ -93,6 +107,9 @@ def _track_usage(db: DBSession, student: Student, session_id: str, turn: Partner
 
 
 def apply_turn(db: DBSession, student: Student, session_id: str, turn: PartnerTurn, user_text: str, now: datetime) -> None:
+    if turn.feedback and not _feedback_is_real(turn.feedback, user_text):
+        logger.warning("Dropped feedback not quoted from the learner's message (session %s): %r", session_id, turn.feedback)
+        turn.feedback = None
     if turn.feedback:
         _count_error(db, student, session_id, turn.feedback, now)
     if turn.new_phrase:

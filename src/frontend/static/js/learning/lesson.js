@@ -91,6 +91,9 @@ const Lesson = (() => {
         Z.el("strong", "", Z.tr("جمله‌ی شما")), document.createTextNode(`: ${partner.feedback.original}`), document.createElement("br"),
         Z.el("strong", "", Z.tr("نسخه‌ی درست‌تر")), document.createTextNode(`: ${partner.feedback.better}`),
       );
+      if (partner.feedback.reason) {
+        card.append(document.createElement("br"), Z.el("strong", "", Z.tr("دلیل")), document.createTextNode(`: ${partner.feedback.reason}`));
+      }
       $("chat").appendChild(card);
     }
     if (partner.new_phrase) {
@@ -750,6 +753,13 @@ const Lesson = (() => {
     $("cancelBtn").addEventListener("click", cancelLesson);
     $("helpUnderstood").addEventListener("click", () => {
       if (S.phase === "your_turn") ask("I did not understand. Please explain it again, more simply.", true);
+    });
+    // The talk settings live in a small dialog on the phone, so the chat keeps the room.
+    const settings = $("lessonSettings");
+    $("lessonSettingsBtn").addEventListener("click", () => settings.showModal());
+    $("lessonSettingsClose").addEventListener("click", () => settings.close());
+    settings.addEventListener("click", (event) => {
+      if (event.target === settings) settings.close();
     });
     $("msgInput").addEventListener("input", render);
     // Enter only makes a new line. A message is sent only by the send button.

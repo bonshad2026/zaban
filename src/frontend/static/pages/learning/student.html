@@ -98,6 +98,16 @@
               <button id="readyConfirm" type="button" data-fa="شروع کنیم" data-en="Let's start">شروع کنیم</button>
             </div>
           </dialog>
+          <dialog id="lessonSettings" class="ready-dialog" aria-labelledby="lessonSettingsTitle">
+            <h2 id="lessonSettingsTitle" class="accent-title" data-fa="تنظیمات گفتگو" data-en="Talk settings">تنظیمات گفتگو</h2>
+            <div class="options">
+              <label class="inline"><input type="checkbox" id="autoSpeak" checked> پاسخ صوتی معلم</label>
+              <label class="inline"><input type="checkbox" id="autoListen"> بعد از جواب معلم، میکروفون خودکار باز شود</label>
+            </div>
+            <div class="dialog-actions">
+              <button id="lessonSettingsClose" class="ghost" type="button" data-fa="بستن" data-en="Close">بستن</button>
+            </div>
+          </dialog>
           <div class="lesson-top">
             <span class="chip" id="turnChip"></span>
             <span class="timer" id="timeLeft"></span>
@@ -105,6 +115,9 @@
               <button id="endBtn" class="ghost" type="button">پایان جلسه</button>
               <button id="cancelBtn" class="ghost" type="button">لغو جلسه</button>
               <button id="helpUnderstood" class="ghost" type="button">متوجه نشدم</button>
+              <button id="lessonSettingsBtn" class="ghost icon-btn" type="button" aria-label="تنظیمات گفتگو" data-fa="تنظیمات گفتگو" data-en="Talk settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+              </button>
             </div>
           </div>
 
@@ -124,10 +137,6 @@
           </div>
           <p class="hint" id="composerHint"></p>
 
-          <div class="options">
-            <label class="inline"><input type="checkbox" id="autoSpeak" checked> پاسخ صوتی معلم</label>
-            <label class="inline"><input type="checkbox" id="autoListen"> بعد از جواب معلم، میکروفون خودکار باز شود</label>
-          </div>
           <p class="notice" id="voiceNotice" hidden></p>
         </div>
       </section>

@@ -1,5 +1,21 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Phone chat gets the room; talk settings moved to a gear (2026-12-05)
+
+- The owner asked for more chat space on a phone. The turn chip ("نوبت توست…") is hidden under 767.98 px, so the top row is the timer plus end, cancel and "متوجه نشدم", with a gear button at the end of that row.
+- The "پاسخ صوتی معلم" and "بعد از جواب معلم، میکروفون خودکار باز شود" checkboxes moved out of the bottom of the page into a small `#lessonSettings` dialog opened by `#lessonSettingsBtn`. A tap outside the dialog or the close button closes it. Desktop keeps the chip and the same top row.
+- Changed files: `src/frontend/static/pages/learning/student.html`, `src/frontend/static/css/app.css`, `src/frontend/static/js/learning/lesson.js`. Syntax checks passed; the owner still needs to rebuild the image and check on a phone.
+- Not done: the two choices are still only for the open page; they are not saved per learner.
+
+## Corrections must be real and stand their ground (2026-12-05)
+
+- A learner reported that the partner corrected a sentence, the learner questioned it, and the partner answered "you are right, my mistake". The owner wants real corrections with a reason, and no giving in when the correction is right.
+- `partner_prompt.py`: the fixed rules now say to re-check a questioned correction, keep it with a one-line rule when it is right, and only admit a mistake when it was wrong. The output contract now requires `feedback.reason`, an exact quote in `feedback.original`, a different `better`, and corrections only in `feedback`, never in `reply`.
+- `partner_output.py` reads `reason`; `partner_turns.py` drops any feedback whose `original` is not found word for word in the learner's last message, or whose `better` equals it, so an invented correction is neither shown nor counted.
+- `lesson.js` and `report-view.js` show the reason line in the correction card; `student-i18n.js` has the English label.
+- Docs updated in both the Markdown and readable HTML copies: `docs/partner/conversation-partner.md`/`.html`, `docs/partner/prompt-example.html`, and `docs/testing/po-test-plan.md`/`.html` (new LES-06A check).
+- Changed files: `src/backend/services/partner/partner_prompt.py`, `partner_output.py`, `partner_turns.py`, `src/frontend/static/js/learning/lesson.js`, `report-view.js`, `student-i18n.js`, the docs above, `tests/partner/test_partner_phase1.py`. Syntax checks passed; the owner still needs to run pytest, rebuild the image and check in a browser.
+
 ## Microphone no longer repeats one word on phones (2026-12-05)
 
 - Users reported that on a phone one spoken word (for example "hello") was written 7 to 10 times.

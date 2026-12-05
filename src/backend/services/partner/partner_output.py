@@ -14,7 +14,7 @@ class PartnerTurn:
     valid: bool
     reply: str
     mode: str | None = None
-    feedback: dict | None = None  # error_type, original, better
+    feedback: dict | None = None  # error_type, original, better, reason
     new_phrase: dict | None = None  # text, situation, register
     target: str | None = None  # the sentence to repeat in shadowing (section 4.3)
     next_action: str = "continue"
@@ -32,7 +32,7 @@ def _feedback(value: object) -> dict | None:
     original, better = _as_text(value.get("original")), _as_text(value.get("better"))
     if original is None or better is None:
         return None
-    return {"error_type": value["error_type"], "original": original, "better": better}
+    return {"error_type": value["error_type"], "original": original, "better": better, "reason": _as_text(value.get("reason")) or ""}
 
 
 def _new_phrase(value: object) -> dict | None:
