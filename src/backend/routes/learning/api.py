@@ -390,7 +390,9 @@ def active_session(student_id: str, auth: Auth = Depends(get_auth), db: DBSessio
     )
     if session is None:
         return {"session": None}
-    finish_if_due(session, now)
+    # A session that has not begun has no clock yet: the learner can still start it from the ready window.
+    if session.messages:
+        finish_if_due(session, now)
     db.commit()
     if session.status != "active":
         return {"session": None}
@@ -807,6 +809,30 @@ def cancel_session(
     session.end_status = "no_evaluation"
     db.commit()
     return {"status": "cancelled"}
+
+
+@router.post("/sessions/{session_id}/start")
+def start_session_clock(
+    session_id: str,
+    auth: Auth = Depends(get_auth),
+    db: DBSession = Depends(get_db),
+) -> dict:
+    # The clock starts when the learner presses "شروع کنیم", not when the setup card made the session, so
+    # waiting in the ready window costs no lesson time. Only a session that has not begun can be started.
+    session = _get_session_for_auth(db, auth, session_id)
+    get_student_for_auth(db, auth, session.student_id)
+    if session.status != "active":
+        raise HTTPException(status_code=409, detail="This lesson is closed")
+    if session.messages:
+        raise HTTPException(status_code=409, detail="This lesson has already started")
+    now = utcnow()
+    if session.duration_minutes:
+        session.started_at = now
+        session.ends_at = now + timedelta(minutes=session.duration_minutes)
+    if session.session_kind != "free":
+        start_rhythm(db, session, now)
+    db.commit()
+    return _session_out(session, now)
 
 
 @router.get("/sessions/{session_id}/summary")

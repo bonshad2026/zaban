@@ -1,5 +1,25 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## The clock waits for «شروع کنیم» and a cancel silences the reply (2026-12-06)
+
+- The owner picked a topic and a length for a free talk, and the countdown in the «آماده‌ای؟» window ran down while they waited. Then, after «شروع کنیم» and an immediate «لغو گفتگو», the setup card came back but the teacher's voice still played.
+- Cause: `POST /students/{id}/free-conversation` and `/sessions` set `started_at`/`ends_at` when the setup card made the session, and `Lesson.start()` called `showClock` (which starts the interval) before the learner pressed start. The opening reply was already streaming when the cancel landed, and `speak()` had no check for a closed talk.
+- New `POST /v1/sessions/{id}/start` resets `started_at`/`ends_at` to the chosen length (and `start_rhythm` for a lesson) and refuses a session that has messages or is closed. `lesson.js` shows the chosen length without ticking in the ready window (`showReadyClock`), and `begin()` calls the endpoint before the opening line. `resume()` shows the ready window again for a session with no messages.
+- `active_session` no longer runs `finish_if_due` on a session with no messages, so waiting in the ready window (even past the old end time) does not lose it; `start_session` still closes an abandoned one.
+- Each turn now has a number and an `AbortController`. `Z.stream(path, body, onEvent, signal)` accepts the signal; `cancelLesson()` and `endLesson()` abort the in-flight reply and bump the turn, so a late reply is neither shown nor spoken, and `speak()` refuses when the session is closed.
+- Tests: `tests/learning/test_start_clock.py` (clock resets on start, a begun session cannot be started again, an unstarted expired session stays active). `tests/learning` and `tests/partner/test_free_talk_length.py` pass (64 tests), and `tests/partner/test_partner_phase3.py` passes (21 tests).
+- Docs: section 13.3 in `docs/partner/conversation-partner.md`/`.html`, `docs/overview/site-map.md`, `AGENTS.md` (the start endpoint), and `LES-01A`/`LES-25A` in `docs/testing/po-test-plan.md`/`.html`.
+- Not verified: the owner still needs to rebuild the image and try a free talk (wait in the ready window, then start) and a start-then-cancel with the voice on, on a computer and a phone.
+
+## The cancel button is back on the lesson and the talk (2026-12-06)
+
+- The owner missed «لغو جلسه» / «لغو گفتگو» next to the end button. It was removed by mistake in `c646aee`, the same commit that changed the plan badge, when the end button was made to name itself per context.
+- `student.html` has `#cancelBtn` again, and `lesson.js` sets its words from `S.free` («لغو گفتگو» / «لغو جلسه») and disables it in `idle`, `ready` and `ended`. `cancelLesson()` asks for confirmation, calls `POST /v1/sessions/{id}/cancel`, stops the microphone, the voice, the clock and the time-up question, then returns to the setup card through `onEnded`. A cancelled session is not counted, not evaluated and not in the reports; the backend endpoint was never removed.
+- The test card already had «لغو آزمون» (`#testCancel`, `cancelTest`, `POST /v1/web/student/self-tests/{id}/cancel`); it was not part of the removal and is unchanged.
+- `student-i18n.js` has the English for the two labels and the two «… لغو شد.» notes.
+- Files: `src/frontend/static/pages/learning/student.html`, `src/frontend/static/js/learning/lesson.js`, `src/frontend/static/js/learning/student-i18n.js`, `docs/overview/site-map.md`, `docs/testing/po-test-plan.md`/`.html`.
+- Checked: `node --check` on the two scripts, and the button sits in the existing phone row that CSS already sized for end, cancel, «متوجه نشدم» and the gear. Not verified: the owner still needs to rebuild the image and try cancel in a lesson and a free talk, on a computer and a phone.
+
 ## Going on after the time is up works again (2026-12-06)
 
 - The owner finished a timed talk, chose «ادامه بدون محدودیت» and was told it was not possible; then the microphone let them speak but every reply was «این جلسه تمام شده است».

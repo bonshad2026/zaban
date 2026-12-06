@@ -207,17 +207,20 @@ const Z = (() => {
   }
 
   // Reads a server-sent event stream. Each event is passed to onEvent as it arrives.
-  async function stream(path, body, onEvent) {
+  async function stream(path, body, onEvent, signal) {
     const options = {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal,
     };
     let res;
     try {
       res = await fetch(url(path), options);
-    } catch (_) {
+    } catch (err) {
+      // A turn the learner cancelled is not an offline error: the caller ignores it.
+      if (signal && signal.aborted) throw err;
       throw new Error(isEnglish()
         ? "You are offline. Check your internet connection and try again."
         : "اینترنت شما قطع است. وضعیت اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.");

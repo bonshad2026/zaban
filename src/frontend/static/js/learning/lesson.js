@@ -36,6 +36,9 @@ const Lesson = (() => {
     onEnded: null,
     queued: "",
     timeUpRow: null,
+    turn: 0,
+    abort: null,
+    starting: false,
   };
 
   // The window waits in the middle of the chat screen until the learner starts or cancels. Escape does not close it.
@@ -66,8 +69,10 @@ const Lesson = (() => {
     $("sendBtn").disabled = !(active && (phase === "recording" || hasText));
 
     $("endBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
-    // One button ends the talk, and each kind names it in its own words: a lesson, a free talk or a test.
+    // Each kind names the two buttons in its own words: a lesson, a free talk or a test.
     $("endBtn").textContent = S.free ? Z.pick("پایان گفتگو", "End talk") : Z.pick("پایان جلسه", "End lesson");
+    $("cancelBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
+    $("cancelBtn").textContent = S.free ? Z.pick("لغو گفتگو", "Cancel talk") : Z.pick("لغو جلسه", "Cancel lesson");
     syncReadyDialog(phase === "ready");
     $("composerHint").textContent = S.lastError || HINT[phase] || "";
   }
@@ -274,11 +279,15 @@ const Lesson = (() => {
     S.tickTimer = setInterval(tick, 1000);
   }
 
-  function tick() {
-    const left = Math.max(0, Math.round((S.endsAt - Date.now()) / 1000));
+  function clockText(left) {
     const minutes = String(Math.floor(left / 60)).padStart(2, "0");
     const seconds = String(left % 60).padStart(2, "0");
-    $("timeLeft").textContent = Z.pick(`زمان باقی‌مانده: ${minutes}:${seconds}`, `Time left: ${minutes}:${seconds}`);
+    return Z.pick(`زمان باقی‌مانده: ${minutes}:${seconds}`, `Time left: ${minutes}:${seconds}`);
+  }
+
+  function tick() {
+    const left = Math.max(0, Math.round((S.endsAt - Date.now()) / 1000));
+    $("timeLeft").textContent = clockText(left);
     if (left === 0 && S.sessionId && S.phase !== "ended" && !S.askedTimeUp) askTimeUp();
   }
 
@@ -321,6 +330,8 @@ const Lesson = (() => {
   function speak(text) {
     return new Promise((resolve) => {
       if (!canSpeak || !$("autoSpeak").checked) return resolve();
+      // A talk that was cancelled or ended must not start speaking a reply that arrived late.
+      if (!S.sessionId || S.phase === "ended") return resolve();
       setPhase("speaking");
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -366,6 +377,12 @@ const Lesson = (() => {
 
   // Sends one message to the server and plays معلم's reply. Used for the opening line and for student turns.
   async function ask(text, showUser) {
+    // Each turn has its own number and its own request. A cancel or a new start bumps the number, so a reply
+    // that arrives late is neither shown nor spoken.
+    const turn = ++S.turn;
+    const controller = new AbortController();
+    S.abort = controller;
+    const stale = () => controller.signal.aborted || turn !== S.turn;
     setPhase("waiting");
     if (showUser) bubble("user", text);
     $("msgInput").value = "";
@@ -395,7 +412,8 @@ const Lesson = (() => {
         } else if (event.error) {
           streamError = event.error;
         }
-      });
+      }, controller.signal);
+      if (stale()) return;
       if (streamError) throw new Error(streamError);
       if (!final) throw new Error(Z.pick("پاسخ کامل نشد. دوباره تلاش کنید.", "The reply did not finish. Please try again."));
       if (!shown) {
@@ -420,14 +438,20 @@ const Lesson = (() => {
       if (final.seconds_left === null || final.seconds_left === undefined) showNoLimit();
       else setTimer(final.seconds_left);
       await speak(final.reply);
+      if (stale()) return;
       if (final.closed) {
         await endLesson(false, final.notice);
         return;
       }
     } catch (err) {
+      // A cancelled turn is not an error for the learner: the setup card is already back.
+      if (stale()) return;
       thinking.remove();
       note(err.message);
+    } finally {
+      if (S.abort === controller) S.abort = null;
     }
+    if (stale()) return;
     if (S.phase !== "ended") {
       setPhase("your_turn");
       // A message typed while the teacher was busy is sent now, as soon as the learner's turn comes.
@@ -591,6 +615,12 @@ const Lesson = (() => {
 
   async function endLesson(automatic, customNote) {
     if (!S.sessionId || S.phase === "ended") return;
+    // Stop a reply that is still on its way: it must not speak after the talk ends.
+    S.turn += 1;
+    if (S.abort) {
+      S.abort.abort();
+      S.abort = null;
+    }
     S.queued = "";
     if (S.recognizer) S.recognizer.abort();
     stopMeter();
@@ -611,6 +641,44 @@ const Lesson = (() => {
     note((customNote || (automatic ? Z.tr("زمان جلسه تمام شد. کار خوبی بود!") : Z.tr("جلسه تمام شد. آفرین!"))) + scoreText);
     // Open the same report dialog the reports page uses. Closing it returns to the setup card.
     await openEvaluation(sessionId, Boolean(S.free));
+  }
+
+  // Cancels the open lesson or free talk after a second confirmation. It is not counted, not evaluated and not kept in the reports.
+  async function cancelLesson() {
+    if (!S.sessionId || S.phase === "ended") return;
+    S.queued = "";
+    const free = Boolean(S.free);
+    const question = free
+      ? Z.pick("آیا از لغو این گفتگو اطمینان دارید؟", "Are you sure you want to cancel this talk?")
+      : Z.pick("آیا از لغو این جلسه اطمینان دارید؟", "Are you sure you want to cancel this lesson?");
+    const yes = await Z.confirmDialog(question, Z.pick("بله، لغو کن", "Yes, cancel"), Z.pick("نه، ادامه می‌دهم", "No, keep going"));
+    if (!yes) return;
+    // A reply already on its way is dropped here: the learner is leaving the talk.
+    S.turn += 1;
+    if (S.abort) {
+      S.abort.abort();
+      S.abort = null;
+    }
+    try {
+      await Z.request("POST", `/v1/sessions/${S.sessionId}/cancel`);
+    } catch (err) {
+      note(err.message);
+      return;
+    }
+    if (S.recognizer) S.recognizer.abort();
+    stopMeter();
+    if (canSpeak) window.speechSynthesis.cancel();
+    clearInterval(S.tickTimer);
+    S.askedTimeUp = false;
+    if (S.timeUpRow) {
+      S.timeUpRow.remove();
+      S.timeUpRow = null;
+    }
+    S.sessionId = null;
+    setPhase("ended");
+    $("timeLeft").textContent = "";
+    note(free ? Z.tr("گفتگو لغو شد.") : Z.tr("جلسه لغو شد."));
+    if (S.onEnded) S.onEnded(free);
   }
 
   // The end-of-lesson page: the summary, the five criteria and the phrases of this lesson (section 15.5).
@@ -701,12 +769,40 @@ const Lesson = (() => {
     S.timeUpRow = null;
     S.lastError = "";
     S.queued = "";
+    S.turn += 1;
+    S.abort = null;
     $("chat").innerHTML = "";
-    showClock(session);
+    showReadyClock(session);
     setPhase("ready");
   }
 
-  function begin() {
+  // The ready window shows the length the learner chose, but the clock does not run yet: it starts with "شروع کنیم".
+  function showReadyClock(session) {
+    S.free = Boolean(session.free);
+    if (session.seconds_left === null || session.seconds_left === undefined) {
+      showNoLimit();
+      return;
+    }
+    clearInterval(S.tickTimer);
+    $("timeLeft").textContent = clockText(session.seconds_left);
+  }
+
+  async function begin() {
+    if (S.phase !== "ready" || S.starting) return;
+    S.starting = true;
+    try {
+      // The server starts the clock now, not when the setup card made the session, so waiting here costs no time.
+      const started = await Z.request("POST", `/v1/sessions/${S.sessionId}/start`);
+      // The learner may have cancelled while the request was in flight.
+      if (S.phase !== "ready" || !S.sessionId) return;
+      showClock(started);
+    } catch (err) {
+      if (S.phase !== "ready") return;
+      note(err.message);
+      return;
+    } finally {
+      S.starting = false;
+    }
     if (S.phase !== "ready") return;
     ask(OPENING, false);
   }
@@ -743,7 +839,15 @@ const Lesson = (() => {
     S.timeUpRow = null;
     S.lastError = "";
     S.queued = "";
+    S.turn += 1;
+    S.abort = null;
     $("chat").innerHTML = "";
+    // A session with no messages has not begun: the learner gets the ready window again, with the clock still stopped.
+    if (!session.messages.length) {
+      showReadyClock(session);
+      setPhase("ready");
+      return;
+    }
     for (const message of session.messages) {
       if (message.role === "user" && message.content === OPENING) continue;
       bubble(message.role === "user" ? "user" : "assistant", message.content);
@@ -770,6 +874,7 @@ const Lesson = (() => {
     $("readyCancel").addEventListener("click", cancelReady);
     $("sendBtn").addEventListener("click", send);
     $("endBtn").addEventListener("click", () => endLesson(false));
+    $("cancelBtn").addEventListener("click", cancelLesson);
     $("helpUnderstood").addEventListener("click", () => {
       if (S.phase === "your_turn") ask("I did not understand. Please explain it again, more simply.", true);
     });
