@@ -129,10 +129,19 @@ def _plan_out(plan: Plan) -> dict:
 
 
 def _seconds_left(session: TutorSession, now) -> int | None:
-    # A free talk with no time limit has no countdown: its end time is only a placeholder.
-    if session.session_kind == "free" and not session.duration_minutes:
+    # A talk without a time limit has no countdown: a free talk made without a length, or a lesson the
+    # learner chose to go on with after its time ran out (its end time is then only a placeholder).
+    if not session.duration_minutes or session.ends_at - session.started_at > timedelta(minutes=session.duration_minutes):
         return None
     return max(0, int((session.ends_at - now).total_seconds()))
+
+
+def _keep_the_talk_open(session: TutorSession, now) -> None:
+    # The time running out never closes the session by itself (section 13.3): the learner is asked whether
+    # to go on. A message sent instead of an answer means the talk goes on without a time limit.
+    if session.status == "active" and now >= session.ends_at:
+        session.ended_at = None
+        session.ends_at = now + timedelta(hours=24)
 
 
 def _session_out(session: TutorSession, now) -> dict:
@@ -461,7 +470,9 @@ def _event(data: dict) -> str:
 
 def _turn_context(db: DBSession, session: TutorSession, student: Student, text: str, now) -> tuple[dict | None, dict | None]:
     # Builds the prompt for this turn, or the short answer for a message that must not reach the model.
-    block = current_block(session.started_at, session.ends_at, now)
+    # A lesson that goes on without a time limit keeps the block of its planned length, so extra time is wrap-up.
+    planned_end = session.started_at + timedelta(minutes=session.duration_minutes) if session.duration_minutes else session.ends_at
+    block = current_block(session.started_at, planned_end, now)
     reason = guard_message(text)
     if reason:
         # Off-topic or unsafe input never reaches the model. It is still stored so reports can show it.
@@ -582,7 +593,7 @@ def send_message(
     session = _get_session_for_auth(db, auth, session_id)
     student = get_student_for_auth(db, auth, session.student_id)
     now = utcnow()
-    finish_if_due(session, now)
+    _keep_the_talk_open(session, now)
     if session.status != "active":
         db.commit()
         raise HTTPException(status_code=409, detail="This lesson is closed")
@@ -640,7 +651,7 @@ def send_message_stream(
     session = _get_session_for_auth(db, auth, session_id)
     student = get_student_for_auth(db, auth, session.student_id)
     now = utcnow()
-    finish_if_due(session, now)
+    _keep_the_talk_open(session, now)
     if session.status != "active":
         db.commit()
         raise HTTPException(status_code=409, detail="This lesson is closed")
@@ -826,7 +837,9 @@ def continue_lesson(session_id: str, auth: Auth = Depends(get_auth), db: DBSessi
     # The time of a lesson ran out and the learner chose to go on without a time limit (section 15.5).
     session = _get_session_for_auth(db, auth, session_id)
     now = utcnow()
-    if session.status != "completed" or session.end_status in ("evaluated", "no_evaluation"):
+    # The page's countdown can reach zero before the server time does, so a running session is accepted too.
+    # Only a session that was already evaluated cannot go on.
+    if session.status not in ("active", "completed") or session.end_status in ("evaluated", "no_evaluation"):
         raise HTTPException(status_code=409, detail="This lesson cannot continue")
     student = db.get(Student, session.student_id)
     owner = db.get(Guardian, student.self_owner_id) if student.self_owner_id else None

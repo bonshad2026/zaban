@@ -20,7 +20,8 @@ This file is for any coding agent (Claude, Codex, or others). It states the proj
 
 ## Rules
 
-- **Handoff and docs:** Keep `HANDOFF.md`, this file, and relevant topic docs current when decisions, behavior, paths, or test status change. Record unfinished work and unverified checks accurately. Keep documentation concise and avoid duplicating facts across files.
+- **Handoff and docs:** Every fix ends with the docs updated in the same change: a new entry at the top of `HANDOFF.md`, plus this file and the relevant topic doc when decisions, behavior, paths, or test status change. Record unfinished work and unverified checks accurately. Keep documentation concise and avoid duplicating facts across files.
+- **Digits:** Persian, Arabic-Indic and ASCII digits are the same in a phone number, password, SMS code and learner username, so a typed value does not depend on the keyboard. Letters keep their case. `src/backend/services/accounts/digits.py` (`normalize_digits`) is the one place that maps them.
 - **Architecture:** Keep frontend, backend, database and deployment responsibilities discoverable and group code by feature as the staged refactor proceeds. Give shared rules and configurable values a clear source of truth; avoid needless duplication and abstraction.
 - **No static configuration in code:** Do not define configurable values as static literals in the source. Server values come from the environment and are listed in `docs/operations/deployment.md`; service values are set in the admin panel and stored in `AppSetting`. When a value must be shared, define it once in the layer that owns it instead of duplicating it.
 - **Git and tests:** The user runs Git commands and tests unless explicitly authorizing a particular action for one occasion. Never include the separate DevOps deployment repository (`bonshad2026/devops-stage`) in this repository; clone it outside this tree. Only commit, push, merge or deploy when explicitly requested for that action.

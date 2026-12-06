@@ -1,6 +1,8 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from backend.services.accounts.digits import normalize_digits
 
 LessonMinutes = Literal[5, 10, 15, 20, 30, 45, 60, 90]
 # Free talk may be as short as one minute; lesson and plan lengths keep the LessonMinutes list.
@@ -20,6 +22,12 @@ class StudentCreate(BaseModel):
     motivation: str | None = Field(default=None, max_length=60)
     # The learning goal of the learner. Empty means the everyday conversation goal.
     goal: Literal["daily_conversation", "school", "travel", "work", "hobbies"] | None = None
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def _digits_in_either_script(cls, value: str | None) -> str | None:
+        # Persian digits in a username become ASCII before the pattern is checked.
+        return normalize_digits(value) if isinstance(value, str) else value
 
 
 class StudentUpdate(BaseModel):

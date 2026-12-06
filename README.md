@@ -183,7 +183,7 @@ The database tables are created on startup, and selected added columns are handl
 - **Not built yet**: a backup code or a way to change a lost mobile number, and a sharing option that lets an adult give someone else access to their own reports.
 - **Voice** uses the browser's speech recognition and speech synthesis (Chrome or Edge). Chrome sends the audio to Google. Before real users rely on it, move speech to a server-side provider with clear data terms. Use headphones so the tutor's voice is not picked up by the microphone. The microphone only works on an `https` page (or `localhost`); on plain `http` the browser blocks it without a prompt, so the page shows a guide. The member pages run in the `/app` frame, which is allowed to use the microphone.
 - **Background image** is a built-in SVG under a dark overlay. Replace it with a photo only after confirming its license.
-- **Passwords and codes**: passwords are hashed with PBKDF2. SMS codes are stored only as HMAC hashes, expire after 5 minutes, and allow 5 tries. A learner's password can be changed by the tenant (customer) that created the learner.
+- **Passwords and codes**: passwords are hashed with PBKDF2. SMS codes are stored only as HMAC hashes, expire after 5 minutes, and allow 5 tries. A learner's password can be changed by the tenant (customer) that created the learner. Persian, Arabic-Indic and ASCII digits are the same in a phone number, password, SMS code and learner username (letters keep their case), through `normalize_digits` in `src/backend/services/accounts/digits.py`.
 - **Adult accounts** registered on the website use the internal platform tenant. API customers retain their own tenants.
 
 ## Deployment

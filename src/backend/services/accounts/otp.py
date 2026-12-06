@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from backend.config import settings
 from backend.database.models import OtpCode, utcnow
+from backend.services.accounts.digits import normalize_digits
 from backend.services.integrations.sms import DevSms, get_sms_sender
 
 RESEND_SECONDS = 60
@@ -17,12 +18,11 @@ MAX_CODES_PER_IP_PER_HOUR = 20
 MAX_ATTEMPTS_PER_CODE = 5
 
 _PHONE_PATTERN = re.compile(r"^09\d{9}$")
-_PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 
 def normalize_phone(raw: str) -> str | None:
     # Accepts 09…, +98 9…, 0098 9… and Persian digits. Returns 09… or None.
-    digits = re.sub(r"[\s\-()]", "", raw.translate(_PERSIAN_DIGITS))
+    digits = re.sub(r"[\s\-()]", "", normalize_digits(raw))
     if digits.startswith("+"):
         digits = digits[1:]
     if digits.startswith("0098"):
@@ -95,7 +95,7 @@ def check_code(db: DBSession, phone: str, code: str) -> bool:
         raise HTTPException(status_code=401, detail="Invalid or expired code. Request a new one")
 
     record.attempts += 1
-    if not hmac.compare_digest(record.code_hash, _hash_code(phone, code.strip())):
+    if not hmac.compare_digest(record.code_hash, _hash_code(phone, normalize_digits(code.strip()))):
         db.commit()
         raise HTTPException(status_code=401, detail="Invalid or expired code. Request a new one")
 

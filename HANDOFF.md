@@ -1,5 +1,26 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Going on after the time is up works again (2026-12-06)
+
+- The owner finished a timed talk, chose «ادامه بدون محدودیت» and was told it was not possible; then the microphone let them speak but every reply was «این جلسه تمام شده است».
+- Cause: the page's countdown reaches zero on its own, while the server still had the session `active`. `POST /sessions/{id}/continue` only accepted `completed`, so it answered 409, and the next message ran `finish_if_due`, closed the session and answered 409 «This lesson is closed». The spec (section 13.3) says the time running out must not close the session.
+- `continue_lesson` now accepts an `active` session as well (only an `evaluated`/`no_evaluation` one is refused), and `send_message`/`send_message_stream` call the new `_keep_the_talk_open` instead of `finish_if_due`: a message sent instead of answering the question extends the talk (ends_at +24 h) and the learner gets a reply.
+- `_seconds_left` returns `None` when the session has no limit (a free talk made without a length, or an extended one), so `_session_out` and the turn reply carry no limit and the page shows «بدون محدودیت زمان». `_turn_context` keeps the block of the planned length, so extra time is wrap-up.
+- `lesson.js`: `showNoLimit()` clears the countdown and removes the time-up question; `showClock` and every turn reply use `seconds_left === null` instead of `free && !duration_minutes`.
+- Tests added in `tests/partner/test_partner_complete.py`: continue on a session the server has not closed yet, and a message after the time is up (stubbed partner). `tests/partner` and `tests/learning` pass (199 tests).
+- Docs: section 13.3 in `docs/partner/conversation-partner.md` and `.html`.
+- Not verified: the owner still needs to rebuild the image and try a timed talk and a timed free talk on the site, on a computer and a phone.
+
+## Digits are the same in either script (2026-12-06)
+
+- The owner typed a password with Persian digits after choosing English ones, and sign-in refused it. Wanted: letters stay case-sensitive, but digits are accepted in Persian, Arabic-Indic or ASCII.
+- `src/backend/services/accounts/digits.py` is new and holds `normalize_digits`; `otp.py` now uses it instead of its private table, so the phone number, the SMS code, the password and a learner's username all share one mapping.
+- `hash_password` stores the normalized password, and `verify_password` tries the normalized form and then the password as typed, so accounts made before this change still sign in.
+- `StudentCreate` normalizes digits in `username` before the ASCII pattern check, so a customer can send `digit-۱۲۳` and it is stored as `digit-123`.
+- Frontend needs no change: the login page already sends the typed value and the server reads it.
+- Files: `src/backend/services/accounts/digits.py`, `passwords.py`, `otp.py`, `src/backend/schemas.py`, `tests/accounts/test_web.py`, `tests/accounts/test_accounts.py`, `README.md`, `AGENTS.md`.
+- Checked directly with the venv: Persian-to-English and English-to-Persian passwords verify, a different letter case fails, an old hash still verifies, and `digit-۱۲۳` becomes `digit-123`. `tests/accounts` passes (38 tests). Not verified: the owner still needs the full sign-in on the rebuilt site.
+
 ## The plan notice is one red pulsing dot (2026-12-05)
 
 - The owner did not want a number on the profile photo. The badge is now a single red dot (12 px inside a 24 px button) on the corner of the avatar, with a slow pulse: it scales from 1 to 1.3 and a ring fades out, every 1.8 s. `prefers-reduced-motion` stops the pulse.

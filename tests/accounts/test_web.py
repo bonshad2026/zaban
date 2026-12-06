@@ -73,6 +73,14 @@ def test_password_hash_round_trip():
     assert not verify_password("4821", "not-a-valid-hash")
 
 
+def test_password_digits_are_read_in_either_script():
+    stored = hash_password("pass۱۲۳۴")
+    assert verify_password("pass1234", stored)
+    assert verify_password("pass۱۲۳۴", stored)
+    # Letters still keep their case.
+    assert not verify_password("PASS1234", stored)
+
+
 def test_phone_numbers_are_normalized():
     assert normalize_phone("09121112233") == "09121112233"
     assert normalize_phone("+98 912 111 2233") == "09121112233"
@@ -80,6 +88,23 @@ def test_phone_numbers_are_normalized():
     assert normalize_phone("۰۹۱۲۱۱۱۲۲۳۳") == "09121112233"
     assert normalize_phone("1234") is None
     assert normalize_phone("0812111223") is None
+
+
+def test_sign_in_accepts_persian_digits_in_the_code_and_password(client):
+    phone = "09121230090"
+    _clear_codes(phone)
+    assert client.post("/v1/web/user/otp/request", json={"phone": phone, "purpose": "signup"}).status_code == 200
+    persian = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+    signed = client.post(
+        "/v1/web/user/signup",
+        json={"phone": phone, "code": _sms_code(phone).translate(persian), "full_name": "Digit Adult", "password": "test-pass-۱۲۳"},
+    )
+    assert signed.status_code == 201, signed.text
+
+    fresh = TestClient(app)
+    assert fresh.post("/v1/web/user/login", json={"phone": phone, "password": "test-pass-123"}).status_code == 200
+    assert fresh.post("/v1/web/user/login", json={"phone": phone.translate(persian), "password": "test-pass-۱۲۳"}).status_code == 200
+    assert fresh.post("/v1/web/user/login", json={"phone": phone, "password": "TEST-PASS-123"}).status_code == 401
 
 
 def test_public_pages_are_served(client):

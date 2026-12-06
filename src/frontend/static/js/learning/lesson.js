@@ -35,6 +35,7 @@ const Lesson = (() => {
     tickTimer: null,
     onEnded: null,
     queued: "",
+    timeUpRow: null,
   };
 
   // The window waits in the middle of the chat screen until the learner starts or cancels. Escape does not close it.
@@ -295,13 +296,24 @@ const Lesson = (() => {
     finish.addEventListener("click", () => endLesson(false));
     row.append(more, finish);
     $("chat").appendChild(row);
+    S.timeUpRow = row;
     $("chat").scrollTop = $("chat").scrollHeight;
+  }
+
+  // The talk goes on with no countdown: the clock is cleared and the question about the time is taken away.
+  function showNoLimit() {
+    clearInterval(S.tickTimer);
+    S.askedTimeUp = false;
+    if (S.timeUpRow) {
+      S.timeUpRow.remove();
+      S.timeUpRow = null;
+    }
+    $("timeLeft").textContent = Z.pick("بدون محدودیت زمان", "No time limit");
   }
 
   async function continueLesson() {
     await Z.request("POST", `/v1/sessions/${S.sessionId}/continue`);
-    S.askedTimeUp = false;
-    $("timeLeft").textContent = Z.pick("بدون محدودیت زمان", "No time limit");
+    showNoLimit();
     note(Z.tr("ادامه می‌دهیم. هر وقت خواستی، دکمه‌ی پایان را بزن."));
     setPhase("your_turn");
   }
@@ -404,7 +416,9 @@ const Lesson = (() => {
       shadowingNote(final.shadowing);
       (final.warnings || []).map(warningText).filter(Boolean).forEach((text) => note(text));
       if (final.rhythm) rhythmNote(final.rhythm);
-      if (final.seconds_left !== null && final.seconds_left !== undefined) setTimer(final.seconds_left);
+      // No seconds left means the talk has no time limit: the learner chose it, or kept talking after the time ran out.
+      if (final.seconds_left === null || final.seconds_left === undefined) showNoLimit();
+      else setTimer(final.seconds_left);
       await speak(final.reply);
       if (final.closed) {
         await endLesson(false, final.notice);
@@ -684,6 +698,7 @@ const Lesson = (() => {
   function start(session) {
     S.sessionId = session.id;
     S.askedTimeUp = false;
+    S.timeUpRow = null;
     S.lastError = "";
     S.queued = "";
     $("chat").innerHTML = "";
@@ -715,9 +730,8 @@ const Lesson = (() => {
   // A lesson and a free talk with a length show the clock. A free talk with no time limit shows no clock; it ends when the learner ends it.
   function showClock(session) {
     S.free = Boolean(session.free);
-    if (S.free && !session.duration_minutes) {
-      clearInterval(S.tickTimer);
-      $("timeLeft").textContent = Z.pick("بدون محدودیت زمان", "No time limit");
+    if (session.seconds_left === null || session.seconds_left === undefined) {
+      showNoLimit();
       return;
     }
     setTimer(session.seconds_left);
@@ -726,6 +740,7 @@ const Lesson = (() => {
   // Resumes a lesson that is still running, for example after a page reload.
   function resume(session) {
     S.sessionId = session.id;
+    S.timeUpRow = null;
     S.lastError = "";
     S.queued = "";
     $("chat").innerHTML = "";

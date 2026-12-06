@@ -36,6 +36,16 @@ def test_learner_chooses_an_accent_and_the_lesson_prompt_uses_it(client):
     set_accent  # imported for completeness of the service API
 
 
+def test_learner_username_accepts_persian_digits(client):
+    created = client.post(
+        "/v1/students",
+        headers=DEMO,
+        json={"age_band": "adult", "display_name": "Digit Learner", "username": "digit-۱۲۳", "password": "5555"},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["username"] == "digit-123"
+
+
 def test_admin_uploads_a_named_voice_sample_and_learner_can_play_it(client):
     import base64
 

@@ -70,6 +70,79 @@ def test_time_up_leaves_the_lesson_open_until_the_learner_decides(client):
             db.commit()
 
 
+def _open_lesson_whose_time_is_up(db) -> str:
+    # A timed lesson still running on the server while the page's countdown has already reached zero.
+    student = self_student(db)
+    now = utcnow()
+    lesson = TutorSession(
+        student_id=student.id, duration_minutes=10, started_at=now - timedelta(minutes=11), ends_at=now - timedelta(minutes=1),
+        status="active", start_prompt="You are the conversation partner.",
+    )
+    db.add(lesson)
+    db.commit()
+    return lesson.id
+
+
+def test_continue_works_before_the_server_closes_the_lesson(client):
+    from tests.helpers_learner import PARENT_PHONE
+    from backend.database.models import Guardian
+
+    learner_login(client)
+    with SessionLocal() as db:
+        owner = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
+        saved = (owner.plan_expires_at, owner.plan_token_allowance, owner.plan_tokens_used)
+        owner.plan_expires_at = utcnow() + timedelta(days=30)
+        owner.plan_token_allowance = 1000000
+        owner.plan_tokens_used = 0
+        db.commit()
+        lesson_id = _open_lesson_whose_time_is_up(db)
+    try:
+        # The page asks to go on as soon as its own countdown hits zero, before any request has closed the lesson.
+        resumed = client.post(f"/v1/sessions/{lesson_id}/continue")
+        assert resumed.status_code == 200, resumed.text
+        assert resumed.json()["status"] == "active"
+        assert resumed.json()["seconds_left"] is None
+    finally:
+        with SessionLocal() as db:
+            owner = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
+            owner.plan_expires_at, owner.plan_token_allowance, owner.plan_tokens_used = saved
+            db.commit()
+
+
+def test_a_message_after_the_time_goes_on_without_a_limit(client, monkeypatch):
+    from tests.helpers_learner import PARENT_PHONE
+    from backend.database.models import Guardian
+    from backend.routes.learning import api as learning_api
+    from backend.services.integrations.ai import TutorReply
+
+    learner_login(client)
+    with SessionLocal() as db:
+        owner = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
+        saved = (owner.plan_expires_at, owner.plan_token_allowance, owner.plan_tokens_used)
+        owner.plan_expires_at = utcnow() + timedelta(days=30)
+        owner.plan_token_allowance = 1000000
+        owner.plan_tokens_used = 0
+        db.commit()
+        lesson_id = _open_lesson_whose_time_is_up(db)
+    answer = '{"mode": "conversation", "reply": "Sure, let us go on.", "feedback": null, "new_phrase": null, "next_action": "continue"}'
+    monkeypatch.setattr(
+        learning_api, "tutor_reply",
+        lambda prompt, history: TutorReply(text=answer, input_tokens=1, output_tokens=1, mode="live"),
+    )
+    try:
+        # Talking instead of answering the question about the time keeps the talk open; it is not refused as closed.
+        sent = client.post(f"/v1/sessions/{lesson_id}/messages", json={"content": "Hello again"})
+        assert sent.status_code == 200, sent.text
+        assert sent.json()["seconds_left"] is None
+        with SessionLocal() as db:
+            assert db.get(TutorSession, lesson_id).status == "active"
+    finally:
+        with SessionLocal() as db:
+            owner = db.query(Guardian).filter(Guardian.phone == PARENT_PHONE).one()
+            owner.plan_expires_at, owner.plan_token_allowance, owner.plan_tokens_used = saved
+            db.commit()
+
+
 def test_lesson_summary_shows_the_criteria_and_the_phrases_of_the_lesson(client):
     from backend.database.models import PhraseItem, SessionLogEntry
     from backend.services.partner.phrase_library import add_phrase, phrase_key
