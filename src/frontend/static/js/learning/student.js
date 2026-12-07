@@ -175,7 +175,7 @@
   // "no time limit" (0) sends no length, so the talk ends when the learner ends it.
   // The start button stays off until both a length and a topic are chosen. A learner without an active plan never gets it on.
   function updateFreeStart() {
-    const ready = $("freeMinutes").value !== "" && $("freeTopic").value.trim() !== "";
+    const ready = !topicRec && $("freeMinutes").value !== "" && $("freeTopic").value.trim() !== "";
     $("freeStartBtn").disabled = !ready || me?.has_active_plan === false;
   }
 
@@ -193,20 +193,23 @@
   // The microphone is blue while it listens, with the level bars beside it. A second tap stops it.
   let topicRec = null;
   let topicMeter = null;
+  let topicDiscard = false;
 
   function setTopicMicOn(on) {
     $("freeTopicVoice").setAttribute("aria-pressed", String(on));
     $("freeTopicVoice").classList.toggle("is-recording", on);
+    $("freeTopicVoice").setAttribute("aria-label", on ? Z.pick("توقف ضبط", "Stop recording") : Z.pick("میکروفون", "Microphone"));
+    $("freeTopic").readOnly = on;
   }
 
   // Ends the listening at once: the microphone turns plain and the bars hide. Abort also drops words not yet heard.
   function endTopicMic(abort) {
     const rec = topicRec;
     if (!rec) return;
-    topicRec = null;
-    setTopicMicOn(false);
-    topicMeter.stop();
-    if (abort) rec.abort();
+    if (abort) {
+      topicDiscard = true;
+      rec.abort();
+    }
     else rec.stop();
   }
 
@@ -228,16 +231,15 @@
         return;
       }
     }
-    $("freeTopic").value = "";
-    updateFreeStart();
     const rec = new SpeechRec();
     rec.lang = Accents.current;
     rec.continuous = true;
     rec.interimResults = true;
     const speech = {};
+    let spoken = "";
+    topicDiscard = false;
     rec.onresult = (event) => {
-      $("freeTopic").value = Z.speechTranscript(event, speech);
-      updateFreeStart();
+      spoken = Z.speechTranscript(event, speech);
     };
     rec.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") Z.micHelp("denied", () => speakTopic());
@@ -245,11 +247,17 @@
       else if (event.error === "network") Z.micHelp("network", () => speakTopic());
     };
     rec.onend = () => {
-      if (topicRec === rec) endTopicMic(false);
+      if (topicRec !== rec) return;
+      topicRec = null;
+      setTopicMicOn(false);
+      topicMeter.stop();
+      if (!topicDiscard && spoken) $("freeTopic").value = spoken;
+      updateFreeStart();
     };
     topicRec = rec;
-    topicMeter = Z.levelMeter($("topicVoiceMeter"));
+    if (!topicMeter) topicMeter = Z.levelMeter($("topicVoiceMeter"));
     setTopicMicOn(true);
+    updateFreeStart();
     topicMeter.start();
     try {
       rec.start();
@@ -257,6 +265,7 @@
       topicRec = null;
       setTopicMicOn(false);
       topicMeter.stop();
+      updateFreeStart();
     }
   }
 

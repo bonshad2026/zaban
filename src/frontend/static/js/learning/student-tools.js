@@ -430,6 +430,9 @@
   function setTestMicOn(on) {
     $("testMicBtn").setAttribute("aria-pressed", String(on));
     $("testMicBtn").classList.toggle("is-recording", on);
+    $("testMicBtn").setAttribute("aria-label", on ? Z.pick("توقف ضبط", "Stop recording") : Z.pick("میکروفون", "Microphone"));
+    $("testSend").disabled = on;
+    $("testInput").readOnly = on;
   }
 
   function stopTestMic() {
@@ -537,9 +540,9 @@
     rec.interimResults = true;
     testTyped = $("testInput").value.trimEnd();
     const speech = {};
+    let spoken = "";
     rec.onresult = (event) => {
-      const spoken = Z.speechTranscript(event, speech);
-      $("testInput").value = `${testTyped ? `${testTyped} ` : ""}${spoken}`.trimStart();
+      spoken = Z.speechTranscript(event, speech);
     };
     rec.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
@@ -559,6 +562,7 @@
       testRecognizer = null;
       setTestMicOn(false);
       testMeter.stop();
+      if (spoken) $("testInput").value = `${testTyped ? `${testTyped} ` : ""}${spoken}`.trimStart();
     };
     testRecognizer = rec;
     setTestMicOn(true);
@@ -650,7 +654,7 @@
   }
 
   async function sendAnswer() {
-    stopTestMic();
+    if (testRecognizer) return;
     const text = $("testInput").value.trim();
     if (!text || !testId) return;
     $("testInput").value = "";

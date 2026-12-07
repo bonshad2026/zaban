@@ -1008,6 +1008,19 @@ dialog.account-dialog { overflow-y: auto; }
 /* Hidden keeps its place, so the microphone does not move when the bars appear. */
 .topic-meter[hidden] { display: flex !important; visibility: hidden; }
 .topic-meter span { display: block; width: 2px; height: 3px; border-radius: 1px; background: var(--listen); transition: height 0.06s linear; }
+.voice-recording-status { position: absolute; z-index: 2; top: 50%; inset-inline-end: 100%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 7px; direction: ltr; white-space: nowrap; color: var(--listen); background: var(--card); border-radius: 8px; font-size: .8rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+.voice-recording-status[hidden] { display: none; }
+html[dir="ltr"] .topic-voice .voice-recording-status, .mic-col .voice-recording-status { left: 100%; right: auto; }
+.voice-recording-wave { display: flex; align-items: center; gap: 2px; height: 24px; }
+.voice-recording-wave i { width: 2px; height: 8px; border-radius: 2px; background: currentColor; animation: voice-wave 1s ease-in-out infinite alternate; }
+.voice-recording-wave i:nth-child(3n) { height: 18px; animation-delay: -.5s; }
+.voice-recording-wave i:nth-child(3n + 1) { height: 13px; animation-delay: -.25s; }
+.voice-recording-wave i:nth-child(4n) { height: 22px; animation-delay: -.75s; }
+@keyframes voice-wave { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .voice-recording-wave i { animation: none; } }
+.mic-col { position: relative; }
+.mic.is-recording svg, .topic-mic.is-recording svg { display: none; }
+.mic.is-recording::after, .topic-mic.is-recording::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
 .topic-mic.is-recording:hover { background: var(--listen); color: #fff; }
 .topic-mic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 

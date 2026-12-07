@@ -61,12 +61,13 @@ const Lesson = (() => {
     $("micBtn").disabled = !SpeechRec || !writable;
     $("micBtn").classList.toggle("is-recording", phase === "recording");
     $("micBtn").setAttribute("aria-pressed", String(phase === "recording"));
+    $("micBtn").setAttribute("aria-label", phase === "recording" ? Z.pick("توقف ضبط", "Stop recording") : Z.pick("میکروفون", "Microphone"));
 
     $("msgInput").disabled = !active;
-    $("msgInput").readOnly = false;
+    $("msgInput").readOnly = phase === "recording";
 
     const hasText = $("msgInput").value.trim().length > 0;
-    $("sendBtn").disabled = !(active && (phase === "recording" || hasText));
+    $("sendBtn").disabled = !(active && phase !== "recording" && hasText);
 
     $("endBtn").disabled = phase === "ended" || phase === "idle" || phase === "ready";
     // Each kind names the two buttons in its own words: a lesson, a free talk or a test.
@@ -540,12 +541,11 @@ const Lesson = (() => {
     const typed = $("msgInput").value.trimEnd();
     S.base = typed ? `${typed} ` : "";
     const speech = {};
+    let spoken = "";
 
     rec.onresult = (event) => {
       if (S.phase !== "recording") return;
-      const spoken = Z.speechTranscript(event, speech);
-      $("msgInput").value = `${S.base}${spoken}`.trimStart();
-      render();
+      spoken = Z.speechTranscript(event, speech);
     };
     rec.onerror = (event) => {
       if (event.error === "network") {
@@ -569,6 +569,7 @@ const Lesson = (() => {
       S.recognizer = null;
       stopMeter();
       if (S.phase !== "recording") return;
+      $("msgInput").value = `${S.base}${spoken}`.trimStart();
       setPhase("your_turn");
       if (S.pendingSend) {
         S.pendingSend = false;
@@ -885,18 +886,7 @@ const Lesson = (() => {
     settings.addEventListener("click", (event) => {
       if (event.target === settings) settings.close();
     });
-    // Tapping the message box while the microphone is on stops listening, so the learner can correct
-    // the transcribed text or type instead. Typing does the same: the microphone never overwrites the keyboard.
-    const takeOverTyping = () => {
-      if (S.phase !== "recording" || !S.recognizer) return;
-      S.pendingSend = false;
-      const rec = S.recognizer;
-      setPhase("your_turn");
-      rec.stop();
-    };
-    $("msgInput").addEventListener("focus", takeOverTyping);
     $("msgInput").addEventListener("input", () => {
-      takeOverTyping();
       render();
     });
     // Enter only makes a new line. A message is sent only by the send button.

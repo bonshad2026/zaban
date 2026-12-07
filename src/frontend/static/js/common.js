@@ -1229,66 +1229,36 @@ const Z = (() => {
     });
   }
 
-  // Level bars for a microphone: while it listens, the bars in `box` move with the sound it hears.
-  // Without the bars the recording still works, because the blue microphone already shows that it is on.
-  // On a touch screen the bars are left out: a second microphone stream stops the phone's speech recognition from hearing anything.
   const TOUCH_SCREEN = window.matchMedia("(pointer: coarse)").matches;
 
   function levelMeter(box) {
-    let run = 0;
-    let stopper = null;
+    let clock = null;
+    const status = document.createElement("div");
+    status.className = "voice-recording-status";
+    status.hidden = true;
+    const time = document.createElement("span");
+    const wave = document.createElement("span");
+    wave.className = "voice-recording-wave";
+    wave.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 20; index++) wave.appendChild(document.createElement("i"));
+    status.append(time, wave);
+    box.parentElement.appendChild(status);
     return {
-      async start() {
-        if (TOUCH_SCREEN) return;
-        const current = ++run;
-        const bars = box.querySelectorAll("span");
-        box.hidden = false;
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          if (current !== run) {
-            stream.getTracks().forEach((t) => t.stop());
-            return;
-          }
-          const context = new (window.AudioContext || window.webkitAudioContext)();
-          // A new audio context can start suspended; without resuming it the bars would stay flat.
-          if (context.state === "suspended") await context.resume();
-          const analyser = context.createAnalyser();
-          analyser.fftSize = 256;
-          analyser.smoothingTimeConstant = 0.4;
-          context.createMediaStreamSource(stream).connect(analyser);
-          const data = new Uint8Array(analyser.fftSize);
-          // Each bar has its own height in the wave, so the row looks like a voice, not a flat block.
-          const shape = Array.from(bars, (_, i) => 0.55 + 0.45 * Math.abs(Math.sin(i * 1.7)));
-          // The tallest bar: 30px in a row under the lesson's microphone, less in a small box beside a microphone (data-max).
-          const top = Number(box.dataset.max) || 30;
-          // A timer, not an animation frame: the bars keep moving even when the browser pauses frames.
-          let timer = null;
-          const draw = () => {
-            analyser.getByteTimeDomainData(data);
-            let sum = 0;
-            data.forEach((v) => { const x = (v - 128) / 128; sum += x * x; });
-            // Speech is quiet: the gain makes ordinary talking fill the bars.
-            const level = Math.min(1, Math.sqrt(sum / data.length) * 5);
-            bars.forEach((bar, i) => {
-              bar.style.height = `${Math.max(4, Math.round(level * shape[i] * top))}px`;
-            });
-          };
-          draw();
-          timer = setInterval(draw, 60);
-          stopper = () => {
-            clearInterval(timer);
-            stream.getTracks().forEach((t) => t.stop());
-            context.close();
-          };
-        } catch (err) {
-          // The recording still works without the bars; the reason is kept for a developer.
-          console.warn("Level bars are off:", err);
-        }
+      start() {
+        const started = Date.now();
+        const tick = () => {
+          const seconds = Math.floor((Date.now() - started) / 1000);
+          time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        };
+        status.hidden = false;
+        tick();
+        clearInterval(clock);
+        clock = setInterval(tick, 1000);
       },
       stop() {
-        run++;
-        if (stopper) stopper();
-        stopper = null;
+        clearInterval(clock);
+        clock = null;
+        status.hidden = true;
         box.hidden = true;
       },
     };

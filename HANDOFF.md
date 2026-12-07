@@ -1,5 +1,26 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Microphone regression tests (2026-12-07)
+
+- Added browser-API simulations for lesson, free-talk topic and self-test recording, and for the shared recording indicator. The tests require Node.js and are included in pytest; the owner runs them.
+- The simulations do not verify real speech recognition, visual placement or phone behavior. Tests and Docker/browser verification remain unrun.
+
+## Owner instruction: tests for requested changes (2026-12-06)
+
+- For every future requested change, write or update relevant automated tests covering the changed behavior; if a change cannot reasonably be tested automatically, explain the limitation and the verification needed. The owner continues to run tests unless they explicitly authorize a particular run.
+- Microphone regression tests were added on 2026-12-07; phone/browser verification and the owner's Docker rebuild remain open.
+
+## Decorative recording wave (2026-12-06)
+
+- The recording indicator now shows elapsed time and a decorative animated wave beside the microphone in lessons, free-talk topics and self-tests. The wave does not measure sound; no second microphone stream is opened for it.
+- Not verified on a phone or in Docker; the owner runs tests and rebuilds the static image.
+
+## Speech text appears after stopping (2026-12-06)
+
+- Browser speech recognition remains in use for lesson, free-talk topic and self-test. The transcript is held until recognition stops; the microphone becomes a stop icon, and a recording timer appears. Sending a lesson or test answer waits until recording stops.
+- The browser still transcribes while listening: delaying display does not fix duplicated recognition results or add Firefox support. On touch screens the existing meter cannot access a second microphone stream, so the timer indicates recording but is not a live waveform.
+- Not verified on phones or in Docker. The owner runs tests and rebuilds the static image.
+
 ## The clock waits for «شروع کنیم» and a cancel silences the reply (2026-12-06)
 
 - The owner picked a topic and a length for a free talk, and the countdown in the «آماده‌ای؟» window ran down while they waited. Then, after «شروع کنیم» and an immediate «لغو گفتگو», the setup card came back but the teacher's voice still played.
