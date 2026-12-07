@@ -144,10 +144,15 @@
       <section id="tab-accent" hidden>
         <div class="card">
           <h2 class="accent-title" data-fa="لهجه" data-en="Accent">لهجه</h2>
-          <h2>لهجه‌ی تمرین</h2>
-          <p class="muted">لهجه‌ای را انتخاب کنید. معلم با همان لهجه صحبت می‌کند و درک صدای شما هم بر همان اساس انجام می‌شود. برای شنیدن نمونه، روی «پخش نمونه» بزنید.</p>
-          <p class="notice" id="accentNotice" hidden></p>
-          <div class="accent-list" id="accentList"></div>
+          <h2 data-fa="صدای این دستگاه" data-en="Voice on this device">صدای این دستگاه</h2>
+          <p class="muted" data-fa="به‌صورت پیش‌فرض مرورگر صدا را انتخاب می‌کند. می‌توانید صداهای انگلیسی این دستگاه را بشنوید و یکی را برای همین مرورگر انتخاب کنید." data-en="By default, the browser chooses the voice. You can preview the English voices on this device and choose one for this browser.">به‌صورت پیش‌فرض مرورگر صدا را انتخاب می‌کند. می‌توانید صداهای انگلیسی این دستگاه را بشنوید و یکی را برای همین مرورگر انتخاب کنید.</p>
+          <label for="voiceRate" class="form-label" data-fa="سرعت پخش صدا" data-en="Voice playback speed">سرعت پخش صدا</label>
+          <div class="d-flex align-items-center gap-3 mb-2">
+            <input id="voiceRate" class="form-range" type="range" aria-describedby="voiceRateValue">
+            <output id="voiceRateValue" for="voiceRate" dir="ltr"></output>
+          </div>
+          <p class="notice" id="voiceNotice" hidden></p>
+          <div id="deviceVoiceList"></div>
         </div>
       </section>
 

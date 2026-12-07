@@ -20,6 +20,8 @@ Static files are baked into the image, so a change under `src/frontend/static/` 
 as well. For the local Docker runbook, see `docs/operations/docker.md`. For the shared staging
 release flow (tag, GitHub release, `devops-stage`), see section 7.
 
+Existing databases can retain obsolete voice tables after this release. Their optional manual cleanup, backup and rollback precautions are in `docs/operations/legacy-voice-cleanup.md`; application startup does not delete them.
+
 ## 1. What the server needs
 
 Set these as environment variables on the server (Liara: the app's environment settings).

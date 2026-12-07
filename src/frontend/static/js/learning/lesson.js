@@ -216,28 +216,6 @@ const Lesson = (() => {
     return "";
   }
 
-  // Shadowing (section 4.3): the words the browser heard are checked against the sentence to repeat. The sample voice of the accent is played on request.
-  let voiceSamples = null;
-  async function sampleForAccent(accent) {
-    if (voiceSamples === null) {
-      try {
-        voiceSamples = await Z.request("GET", "/v1/web/student/voice-samples");
-      } catch (_) {
-        voiceSamples = [];
-      }
-    }
-    return voiceSamples.find((s) => s.accent === accent) || null;
-  }
-
-  async function playSample() {
-    const sample = await sampleForAccent(Accents.current);
-    if (!sample) {
-      note(Z.tr("نمونه‌ی صوتی برای این لهجه ثبت نشده است."));
-      return;
-    }
-    await new Audio(`/v1/web/student/voice-samples/${sample.id}/audio`).play();
-  }
-
   function shadowingNote(shadowing) {
     if (!shadowing) return;
     if (shadowing.check) {
@@ -252,7 +230,11 @@ const Lesson = (() => {
       card.dir = "ltr";
       const play = Z.el("button", "ghost", Z.tr("پخش نمونه"));
       play.type = "button";
-      play.addEventListener("click", () => run(playSample));
+      play.addEventListener("click", () => {
+        if (!canSpeak) return;
+        window.speechSynthesis.cancel();
+        Accents.speak(shadowing.target, Accents.language);
+      });
       card.append(Z.el("strong", "", Z.tr("جمله‌ی تکرار")), document.createTextNode(`: ${shadowing.target}`), play);
       $("chat").appendChild(card);
       $("chat").scrollTop = $("chat").scrollHeight;
@@ -335,11 +317,6 @@ const Lesson = (() => {
       if (!S.sessionId || S.phase === "ended") return resolve();
       setPhase("speaking");
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = Accents.current;
-      utterance.rate = 0.95;
-      const voice = Accents.voiceFor(Accents.current);
-      if (voice) utterance.voice = voice;
       let finished = false;
       const finish = () => {
         if (finished) return;
@@ -348,10 +325,8 @@ const Lesson = (() => {
         resolve();
       };
       // Some browsers never fire "end". This timeout keeps the lesson from getting stuck.
-      const fallback = setTimeout(finish, 3000 + text.length * 90);
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      window.speechSynthesis.speak(utterance);
+      const fallback = setTimeout(finish, 3000 + text.length * 90 * Math.max(1, Accents.rateOptions.default / Accents.speechRate()));
+      Accents.speak(text, Accents.language, { onend: finish, onerror: finish });
     });
   }
 
@@ -534,7 +509,7 @@ const Lesson = (() => {
       if (S.phase !== "your_turn") return;
     }
     const rec = new SpeechRec();
-    rec.lang = Accents.current;
+    rec.lang = Accents.language;
     $("msgInput").dir = "ltr";
     rec.continuous = true;
     rec.interimResults = true;

@@ -38,7 +38,7 @@ async function lesson() {
   const env = environment();
   const context = vm.createContext({
     ...env, SpeechRec: env.Recognition, window: { isSecureContext: true },
-    Accents: { current: "en-US" }, S: { phase: "your_turn" },
+    Accents: { language: "en-US" }, S: { phase: "your_turn" },
     render() {}, startMeter() {}, stopMeter() {},
     setPhase(phase) { context.S.phase = phase; }, submit() {}, setTimeout,
   });
@@ -46,6 +46,7 @@ async function lesson() {
   env.$("msgInput").value = "typed";
   await context.startRecording(true);
   const rec = environment.last;
+  assert.equal(rec.lang, "en-US");
   rec.onresult({ text: "spoken words" });
   assert.equal(env.$("msgInput").value, "typed");
   rec.onend();
@@ -55,7 +56,7 @@ async function lesson() {
 
 async function selfTest() {
   const env = environment();
-  const context = vm.createContext({ ...env, window: { isSecureContext: true }, Accents: {}, console });
+  const context = vm.createContext({ ...env, window: { isSecureContext: true }, Accents: { language: "en-US" }, console });
   const source = section("src/frontend/static/js/learning/student-tools.js", "  const SpeechRec =", "  // The teacher's reply")
     + section("src/frontend/static/js/learning/student-tools.js", "  async function toggleTestMic()", "  function renderTest(");
   context.window.SpeechRecognition = env.Recognition;
@@ -63,6 +64,7 @@ async function selfTest() {
   env.$("testInput").value = "typed";
   await context.toggleTestMic();
   const rec = environment.last;
+  assert.equal(rec.lang, "en-US");
   assert.equal(env.$("testInput").readOnly, true);
   assert.equal(env.$("testSend").disabled, true);
   rec.onresult({ text: "spoken words" });
@@ -75,7 +77,7 @@ async function selfTest() {
 
 async function topic() {
   const env = environment();
-  const context = vm.createContext({ ...env, window: { isSecureContext: true, SpeechRecognition: env.Recognition }, Accents: { current: "en-US" }, me: { has_active_plan: true } });
+  const context = vm.createContext({ ...env, window: { isSecureContext: true, SpeechRecognition: env.Recognition }, Accents: { language: "en-US" }, me: { has_active_plan: true } });
   const source = section("src/frontend/static/js/learning/student.js", "  function updateFreeStart()", "  // The partner's suggested topic")
     + section("src/frontend/static/js/learning/student.js", "  let topicRec =", "  async function startFree()");
   vm.runInContext(source, context);
@@ -83,6 +85,7 @@ async function topic() {
   env.$("freeTopic").value = "previous";
   await context.speakTopic();
   const rec = environment.last;
+  assert.equal(rec.lang, "en-US");
   assert.equal(env.$("freeTopic").readOnly, true);
   assert.equal(env.$("freeStartBtn").disabled, true);
   rec.onresult({ text: "new topic" });

@@ -11,89 +11,64 @@
     Z.show($("tab-lesson"), name === "lesson");
     Z.show($("tab-accent"), name === "accent");
     Z.show($("tab-report"), name === "report");
-    if (name === "accent") renderAccents();
+    if (name === "accent") renderDeviceVoices();
     if (name === "report") loadReport();
   }
 
   // ----- Accent -----
 
-  let accentCode = "en-US";
-
-  async function loadAccent() {
-    try {
-      const data = await Z.request("GET", "/v1/web/student/accent");
-      accentCode = data.accent;
-    } catch (_) {
-      accentCode = "en-US";
-    }
-    Accents.setCurrent(accentCode);
-  }
-
-  // Recorded samples uploaded by the administrator. The newest sample for an accent is the one played.
-  let samples = [];
-
-  async function loadSamples() {
-    try {
-      samples = await Z.request("GET", "/v1/web/student/voice-samples");
-    } catch (_) {
-      samples = [];
-    }
-  }
-
-  function playAccent(code) {
-    const sample = samples.find((s) => s.accent === code);
-    if (sample) {
-      new Audio(`/v1/web/student/voice-samples/${sample.id}/audio`).play().catch(() => {
-        Z.showError($("accentNotice"), Z.tr("نمونه‌ی صوتی پخش نشد. دوباره تلاش کنید."));
-      });
-      return;
-    }
-    if (!Accents.speakSample(code)) {
-      Z.showError($("accentNotice"), Z.tr("صدای این لهجه روی این دستگاه پیدا نشد."));
-    }
-  }
-
-  async function renderAccents() {
-    await loadSamples();
-    const list = $("accentList");
+  function renderDeviceVoices() {
+    const list = $("deviceVoiceList");
+    const notice = $("voiceNotice");
     list.replaceChildren();
-    const hasSound = (code) => samples.some((s) => s.accent === code) || Accents.voiceFor(code);
-    const missing = Accents.LIST.filter((a) => !hasSound(a.code));
-    Z.show($("accentNotice"), missing.length > 0);
-    $("accentNotice").textContent = missing.length
-      ? Z.tr("این دستگاه بعضی لهجه‌ها را ندارد. برای همه‌ی لهجه‌ها، Chrome یا Edge را با صدای انگلیسی نصب‌شده امتحان کنید.")
-      : "";
-    Accents.LIST.forEach((accent) => {
-      const selected = accent.code === accentCode;
-      const card = Z.el("div", "accent-card" + (selected ? " is-selected" : ""));
-      card.appendChild(Z.el("strong", null, `${accent.name} (${accent.nameEn})`));
-      card.appendChild(Z.el("p", "sample", accent.sample));
-      const recorded = samples.find((s) => s.accent === accent.code);
-      if (recorded) card.appendChild(Z.el("p", "muted", Z.pick(`نمونه‌ی ضبط‌شده: ${recorded.name}`, `Recorded sample: ${recorded.name}`)));
-      const actions = Z.el("div", "actions");
-      const play = Z.el("button", "ghost", Z.tr("پخش نمونه"));
-      play.type = "button";
-      play.addEventListener("click", () => playAccent(accent.code));
-      const choose = Z.el("button", "", selected ? Z.tr("انتخاب‌شده") : Z.tr("انتخاب این لهجه"));
-      choose.type = "button";
-      choose.disabled = selected;
-      choose.addEventListener("click", () => chooseAccent(accent.code));
-      actions.append(play, choose);
-      card.appendChild(actions);
-      list.appendChild(card);
+    const voices = Accents.voicesFor();
+    const selected = Accents.selectedVoice();
+    const active = Accents.voiceFor(Accents.language);
+    const missing = Accents.hasSelection() && (!selected || !active || active.voiceURI !== selected.voiceURI || active.name !== selected.name);
+    Z.show(notice, !!missing || !voices.length);
+    notice.textContent = !voices.length
+      ? Z.pick("صدای انگلیسی در مرورگر پیدا نشد. صدای پیش‌فرض مرورگر استفاده می‌شود، اگر در دسترس باشد.", "No English voice was found. The browser default will be used if available.")
+      : Z.pick("صدای انتخاب‌شده در دسترس نیست؛ صدای محلی جایگزین، در صورت وجود، استفاده می‌شود.", "The selected voice is unavailable; a local fallback will be used if available.");
+    const reset = Z.el("button", "btn btn-outline-secondary mb-2", Accents.hasSelection() ? Z.pick("صدای خودکار", "Automatic voice") : Z.pick("صدای خودکار (انتخاب‌شده)", "Automatic voice (selected)"));
+    reset.type = "button";
+    reset.disabled = !Accents.hasSelection();
+    reset.addEventListener("click", () => {
+      if (!Accents.selectVoice(null)) {
+        notice.textContent = Z.pick("ذخیره صدا در این مرورگر ممکن نشد.", "This browser could not save the voice choice.");
+        Z.show(notice, true);
+        return;
+      }
+      renderDeviceVoices();
     });
-  }
-
-  async function chooseAccent(code) {
-    Z.showError($("accentNotice"), "");
-    try {
-      await Z.request("POST", "/v1/web/student/accent", { accent: code });
-      accentCode = code;
-      Accents.setCurrent(code);
-      renderAccents();
-    } catch (err) {
-      Z.showError($("accentNotice"), err.message);
-    }
+    list.appendChild(reset);
+    voices.forEach((voice) => {
+      const row = Z.el("div", "d-flex flex-wrap align-items-center gap-2 mb-2");
+      const description = voice.localService ? Z.pick("محلی (طبق گزارش مرورگر)", "Local (reported by browser)") : Z.pick("ممکن است آنلاین باشد", "May require internet");
+      row.appendChild(Z.el("span", "", `${voice.name} (${voice.lang}) — ${description}`));
+      const preview = Z.el("button", "btn btn-outline-secondary", Z.pick("شنیدن نمونه", "Preview"));
+      preview.type = "button";
+      preview.addEventListener("click", () => {
+        window.speechSynthesis.cancel();
+        Accents.speak(Accents.sample, Accents.language, { voice, retry: false, onerror: () => {
+          notice.textContent = Z.pick("پخش نمونه ممکن نشد؛ صدای دیگری را امتحان کنید.", "Could not play the sample; try another voice.");
+          Z.show(notice, true);
+        } });
+      });
+      const isSelected = selected && voice.voiceURI === selected.voiceURI && voice.name === selected.name && voice.lang === selected.lang;
+      const choose = Z.el("button", "btn btn-primary", isSelected ? Z.pick("انتخاب‌شده", "Selected") : Z.pick("انتخاب صدا", "Choose voice"));
+      choose.type = "button";
+      choose.disabled = !!isSelected;
+      choose.addEventListener("click", () => {
+        if (!Accents.selectVoice(voice)) {
+          notice.textContent = Z.pick("ذخیره صدا در این مرورگر ممکن نشد.", "This browser could not save the voice choice.");
+          Z.show(notice, true);
+          return;
+        }
+        renderDeviceVoices();
+      });
+      row.append(preview, choose);
+      list.appendChild(row);
+    });
   }
 
   // The plan and token warnings the learner sees at the top of every tab (no plan, plan ending, tokens running low).
@@ -131,7 +106,6 @@
   async function enterApp() {
     showView();
     showLevel();
-    loadAccent();
     await loadPlanAlert();
     // Lessons need the plan of the adult who owns this profile. Without it, the learner is told why and cannot start.
     if (me.has_active_plan === false) {
@@ -232,7 +206,7 @@
       }
     }
     const rec = new SpeechRec();
-    rec.lang = Accents.current;
+    rec.lang = Accents.language;
     rec.continuous = true;
     rec.interimResults = true;
     const speech = {};
@@ -404,6 +378,26 @@
 
   async function boot() {
     Z.initLang();
+    const rate = $("voiceRate");
+    rate.min = Accents.rateOptions.min;
+    rate.max = Accents.rateOptions.max;
+    rate.step = Accents.rateOptions.step;
+    rate.value = Accents.speechRate();
+    const showRate = () => { $("voiceRateValue").textContent = `${Number(rate.value).toFixed(2)}×`; };
+    showRate();
+    rate.addEventListener("input", () => {
+      if (!Accents.setSpeechRate(rate.value)) {
+        $("voiceNotice").textContent = Z.pick("ذخیره سرعت در این مرورگر ممکن نشد.", "This browser could not save the playback speed.");
+        Z.show($("voiceNotice"), true);
+        rate.value = Accents.speechRate();
+      }
+      showRate();
+    });
+    if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener("voiceschanged", () => {
+        if (!$("tab-accent").hidden) renderDeviceVoices();
+      });
+    }
     // A free talk that ends or is cancelled returns to the free talk card, not to the lesson card.
     Lesson.init({ onEnded: (wasFree) => { showSetup(wasFree ? "free" : "lesson"); } });
     $("startBtn").addEventListener("click", startLesson);

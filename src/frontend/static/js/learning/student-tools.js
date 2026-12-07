@@ -443,12 +443,7 @@
   function speakReply(text) {
     if (!("speechSynthesis" in window) || !text) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = Accents.current;
-    utterance.rate = 0.95;
-    const voice = Accents.voiceFor(Accents.current);
-    if (voice) utterance.voice = voice;
-    window.speechSynthesis.speak(utterance);
+    Accents.speak(text, Accents.language);
   }
 
   // Speaks the newest reply of the teacher (the messages that are not the learner's).
@@ -535,7 +530,7 @@
     // The teacher stops talking when the learner starts to speak.
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     const rec = new SpeechRec();
-    rec.lang = "en-US";
+    rec.lang = Accents.language;
     rec.continuous = true;
     rec.interimResults = true;
     testTyped = $("testInput").value.trimEnd();

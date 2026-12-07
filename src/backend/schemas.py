@@ -74,10 +74,6 @@ class StudentTokenRequest(BaseModel):
     student_id: str
 
 
-class AccentChoice(BaseModel):
-    accent: Literal["en-US", "en-GB", "en-AU", "en-CA"]
-
-
 
 class OtpRequest(BaseModel):
     phone: str = Field(min_length=6, max_length=24)
@@ -107,14 +103,6 @@ class PasswordReset(BaseModel):
     phone: str = Field(min_length=6, max_length=24)
     code: str = Field(min_length=4, max_length=8, pattern=r"^\d{4,8}$")
     password: str = Field(min_length=8, max_length=100)
-
-
-class VoiceSampleCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    accent: Literal["en-US", "en-GB", "en-AU", "en-CA"]
-    mime: Literal["audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"]
-    # The file as base64, so no separate upload parser is needed. The server limits the decoded size.
-    data_base64: str = Field(min_length=4, max_length=7_000_000)
 
 
 class CooperationCreate(BaseModel):

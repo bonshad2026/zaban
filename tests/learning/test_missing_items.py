@@ -26,7 +26,8 @@ def _demo_student() -> Student:
         return student
 
 
-def _content_for_demo_student(**overrides) -> dict:
+def _content_for_demo_student(client, **overrides) -> dict:
+    learner_login(client)
     student = _demo_student()
     body = {
         "title": "Ten-minute story",
@@ -74,8 +75,7 @@ def test_consult_status_accepts_the_new_call_states(client):
 
 def test_help_content_link_is_listed_for_matching_learner_only(client):
     _admin(client)
-    assert client.post("/v1/admin/api/help-content", json=_content_for_demo_student()).status_code == 201
-    learner_login(client)
+    assert client.post("/v1/admin/api/help-content", json=_content_for_demo_student(client)).status_code == 201
     titles = [item["title"] for item in client.get("/v1/web/student/help-content").json()]
     assert "Ten-minute story" in titles
 
@@ -84,25 +84,36 @@ def test_help_content_link_is_listed_for_matching_learner_only(client):
 def test_help_content_file_is_served_to_a_matching_learner(client):
     _admin(client)
     data = base64.b64encode(b"ID3fake-audio-bytes").decode()
-    body = _content_for_demo_student(url=None, data_base64=data, mime="audio/mpeg", title="Podcast file")
+    body = _content_for_demo_student(client, url=None, data_base64=data, mime="audio/mpeg", title="Podcast file")
     item_id = client.post("/v1/admin/api/help-content", json=body).json()["id"]
-    learner_login(client)
     response = client.get(f"/v1/web/student/help-content/{item_id}/file")
     assert response.status_code == 200
     assert response.content == b"ID3fake-audio-bytes"
     assert response.headers["content-type"].startswith("audio/mpeg")
 
 
+def test_help_content_file_size_limit(client):
+    _admin(client)
+    limit = 3 * 1024 * 1024
+    body = _content_for_demo_student(client, url=None, mime="audio/mpeg")
+    body["data_base64"] = base64.b64encode(b"x" * limit).decode()
+    assert client.post("/v1/admin/api/help-content", json=body).status_code == 201
+    body["data_base64"] = base64.b64encode(b"x" * (limit + 1)).decode()
+    response = client.post("/v1/admin/api/help-content", json=body)
+    assert response.status_code == 413
+    assert response.json()["detail"] == "The file is too large. Use a file under 3 MB"
+
+
 def test_help_content_needs_exactly_one_source(client):
     _admin(client)
-    both = _content_for_demo_student(data_base64="AAAA", mime="audio/mpeg")
+    both = _content_for_demo_student(client, data_base64="AAAA", mime="audio/mpeg")
     assert client.post("/v1/admin/api/help-content", json=both).status_code == 422
-    neither = _content_for_demo_student(url=None)
+    neither = _content_for_demo_student(client, url=None)
     assert client.post("/v1/admin/api/help-content", json=neither).status_code == 422
 
 
 def test_help_content_is_admin_only_and_can_be_deleted(client):
-    body = _content_for_demo_student(title="To delete")
+    body = _content_for_demo_student(client, title="To delete")
     assert client.post("/v1/admin/api/help-content", json=body).status_code == 401
     _admin(client)
     item_id = client.post("/v1/admin/api/help-content", json=body).json()["id"]

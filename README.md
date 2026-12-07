@@ -73,7 +73,8 @@ docker compose exec app python -m backend.cli tenant "Customer Name" --quota 100
 Lessons and free conversation use the conversation partner, described in `docs/partner/conversation-partner.md` (built in phases 0 to 7; status in section 15.11). Free conversation is in the header menu (`/student?free=1`).
 
 - The partner answers in JSON. A valid answer is shown and logged; an invalid one is shown as plain text and logs nothing.
-- Speech is turned into text in the browser. The server never receives audio, and no outside pronunciation service is used.
+- Speech recognition runs through the browser; the application server receives the transcript, not microphone audio. The browser's recognition provider may receive audio; no outside pronunciation-scoring service is used.
+- Tutor speech uses the browser's available voices. Voice selection and speed are saved on that browser, not in the account database; see `docs/learning/browser-voices.md` for online voices and fallback.
 - When a lesson's time runs out the learner decides: go on without a time limit, or end it. The end routine (summary, five criteria, notebook) runs at the end or at the next lesson.
 - The administrator sets the numbers, rules, level policy, rhythm, the content library and the notebook rule in the «مجموعه پرامپت» group of the admin panel.
 - The learner's notebook is never shown to the learner.
@@ -181,7 +182,7 @@ The database tables are created on startup, and selected added columns are handl
 - **Prices** in the config are placeholders.
 - **Login limits** are stored in the database: SMS codes allow 1 request per minute, 5 per phone and 20 per IP per hour, and 5 tries per code. Passwords lock for 15 minutes after 3 wrong tries. Under several server instances these still work, because the counts are in the database.
 - **Not built yet**: a backup code or a way to change a lost mobile number, and a sharing option that lets an adult give someone else access to their own reports.
-- **Voice** uses the browser's speech recognition and speech synthesis (Chrome or Edge). Chrome sends the audio to Google. Before real users rely on it, move speech to a server-side provider with clear data terms. Use headphones so the tutor's voice is not picked up by the microphone. The microphone only works on an `https` page (or `localhost`); on plain `http` the browser blocks it without a prompt, so the page shows a guide. The member pages run in the `/app` frame, which is allowed to use the microphone.
+- **Voice** uses browser speech recognition and synthesis. Recognition or a selected synthesis voice may use an external provider; availability depends on the device and browser. See `docs/learning/browser-voices.md`. Use headphones so the tutor's voice is not picked up by the microphone. The microphone only works on an `https` page (or `localhost`); on plain `http` the browser blocks it without a prompt, so the page shows a guide. The member pages run in the `/app` frame, which is allowed to use the microphone.
 - **Background image** is a built-in SVG under a dark overlay. Replace it with a photo only after confirming its license.
 - **Passwords and codes**: passwords are hashed with PBKDF2. SMS codes are stored only as HMAC hashes, expire after 5 minutes, and allow 5 tries. A learner's password can be changed by the tenant (customer) that created the learner. Persian, Arabic-Indic and ASCII digits are the same in a phone number, password, SMS code and learner username (letters keep their case), through `normalize_digits` in `src/backend/services/accounts/digits.py`.
 - **Adult accounts** registered on the website use the internal platform tenant. API customers retain their own tenants.

@@ -3,7 +3,7 @@ import re
 from sqlalchemy.orm import Session as DBSession
 
 from backend.database.models import LearnerDetails, Student, TutorProfile
-from backend.services.learning.learner import get_accent, get_global_prompt
+from backend.services.learning.learner import get_global_prompt
 from backend.services.learning.learner_details import details_out
 from backend.services.learning.skill_levels import speaking_level
 from backend.services.learning.curriculum import next_topic
@@ -46,7 +46,7 @@ def learner_values(db: DBSession, student: Student, duration_minutes: int = 0) -
             f"دستور و واژگان {student.level_grammar or 'A1'}، نوشتاری {student.level_writing or 'A1'}، "
             f"گفتاری {speaking_level(student)}"
         ),
-        "learner.accent": get_accent(db, student.id),
+        "learner.accent": "",
         "learner.level_listening": student.level_listening or "",
         "learner.level_reading": student.level_reading or "",
         "learner.level_grammar": student.level_grammar or "",

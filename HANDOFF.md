@@ -1,5 +1,53 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Help content upload regression (2026-12-07)
+
+- The owner ran `tests/learning/test_missing_items.py` alone: 8 passed and 5 failed because help-content tests depended on another test creating the learner first. Their helper now signs in and creates the learner itself; rerun the file and full suite to verify.
+- Restored the existing 3 MiB help-content file limit after the voice-sample cleanup removed its shared constant. Added coverage at and above the limit; the existing learner download test covers a small upload.
+- Owner reported 361 passed and one failed before this fix. The owner runs tests; the fix and new test are not yet verified.
+
+## Pending database cleanup (2026-12-07)
+
+- Follow up the outstanding database cleanup checklist in `docs/operations/pending-database-cleanup.md`. Legacy `learner_preferences` and `voice_samples` tables may still exist in deployed databases; their actual production status has not been checked and no database cleanup has been performed by the agent.
+- Deleting them is a separate manual operation after a verified backup and a test on a copy; see `docs/operations/legacy-voice-cleanup.md`. Keep future code-cleaned but database-pending items in the same checklist until verified per environment.
+
+## Legacy table retention review (2026-12-07)
+
+- Reviewed application references and startup: the removed tables are not mapped or queried by current application code, and startup does not delete existing tables. Fixed a stale `LearnerPreference` reference in the site map. Old tables may be left in an existing database and removed later with the manual backup-first procedure.
+- This is a source review, not verification against the deployed production version, database, custom integrations or external tools. Owner-run tests and production-copy migration checks remain open.
+
+## Legacy voice API removal and database cleanup (2026-12-07)
+
+- Removed old accent and recorded-voice APIs, models, schemas and services. New databases no longer create `learner_preferences` or `voice_samples`; the historical prompt placeholder remains empty for old templates.
+- Existing databases are not changed automatically. `docs/operations/remove-legacy-voice-tables.sql` and `docs/operations/legacy-voice-cleanup.md` describe explicit, backed-up cleanup of those two whole tables. The SQL permanently removes their old preferences and audio; do not run it against production without the deployment owner's action.
+- Added route/schema and SQLite cleanup regression tests. The owner runs tests; tests, Docker rebuild, backup/restore and cleanup on a production copy remain unverified.
+
+## Account accent removed from learning behavior, earlier implementation (2026-12-07)
+
+- Legacy account accent no longer affects partner spelling instructions, prompt placeholders, recognition, automatic output voice or shadowing. Recognition and automatic output use `en-US` independently; a manually chosen device voice controls output only. Shadowing reads its target with that voice and speed.
+- At that stage the old API and data remained; the later change above removes the API and provides a separate opt-in cleanup. Old saved `learner.accent` placeholders render empty.
+- Updated regression simulations and documentation; owner-run tests, Docker rebuild and real-device playback are not verified.
+
+## Voice settings documentation (2026-12-07)
+
+- Current voice behavior, browser-local storage, speed, fallback, online-provider caveats and verification steps are documented in `docs/learning/browser-voices.md`. The former accent cards are gone; the account's previously stored accent is separate from the device voice.
+- Voice selection and speed tests are present but have not been run by the agent. The owner runs tests and Docker rebuilds; actual playback, online/offline fallback and device-specific behavior still need manual verification.
+
+## Automatic browser voice, earlier implementation (2026-12-07)
+
+- Removed accent cards and made automatic browser selection the default. Earlier per-accent browser voice choices are not migrated. The subsequent change above also disconnected the account accent from recognition and server features.
+- Updated the voice simulation for automatic selection, all English accents, explicit voice language and fallback. The owner runs tests and Docker rebuilds; real browser and phone behavior remains unverified.
+
+## Device speech rate, earlier implementation (2026-12-07)
+
+- Added a device-local playback speed slider. Browser-synthesized previews and lesson, talk and test replies share the rate; the later change above also uses it for shadowing. The lesson's speech timeout accounts for slower playback.
+- Extended the browser simulation; the owner runs tests and Docker rebuilds. Real phone/browser playback, speed differences and the rebuilt image remain unverified.
+
+## Device voice selection, earlier implementation (2026-12-07)
+
+- The initial implementation listed voices by selected accent and stored a choice per accent. It was replaced by the automatic browser voice and single device-local choice described above; the old selections are not migrated.
+- Added a Node browser simulation and pytest wrapper. The owner runs tests and Docker rebuilds; real Chrome, Android and iPhone playback, fallback and the rebuilt image remain unverified.
+
 ## Microphone regression tests (2026-12-07)
 
 - Added browser-API simulations for lesson, free-talk topic and self-test recording, and for the shared recording indicator. The tests require Node.js and are included in pytest; the owner runs them.

@@ -1,0 +1,4 @@
+BEGIN IMMEDIATE;
+DROP TABLE IF EXISTS learner_preferences;
+DROP TABLE IF EXISTS voice_samples;
+COMMIT;

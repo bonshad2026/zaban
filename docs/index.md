@@ -18,6 +18,8 @@ exists it is linked as **HTML**. A Persian version of this index is `docs/index.
 | [operations/docker.md](operations/docker.md) | Docker runbook: build, recreate, checks, offline build, port and rollback |
 | [operations/deployment.md](operations/deployment.md) | Server variables, deployment routine, staging releases, first-start checks |
 | [operations/ports.md](operations/ports.md) | Port usage on this computer |
+| [operations/legacy-voice-cleanup.md](operations/legacy-voice-cleanup.md) | Backed-up, manual removal of obsolete voice tables |
+| [operations/pending-database-cleanup.md](operations/pending-database-cleanup.md) | Outstanding database cleanup, tracked per environment |
 
 ## Accounts
 
@@ -30,6 +32,7 @@ exists it is linked as **HTML**. A Persian version of this index is `docs/index.
 | Document | What it covers |
 |---|---|
 | [learning/curriculum.md](learning/curriculum.md) · [HTML](learning/curriculum.html) | Curriculum data and levels |
+| [learning/browser-voices.md](learning/browser-voices.md) | Device voices, speech speed, storage, fallback and verification |
 
 ## Billing
 

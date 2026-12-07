@@ -25,12 +25,11 @@ from backend.database.models import (
     Payment,
     Student,
     TutorProfile,
-    VoiceSample,
 )
 from backend.services.learning.help_content import delete_facet, delete_tag, facet_tree, set_content_tags, tags_by_content
 from backend.services.learning.learner import get_global_prompt, set_global_prompt, set_learner_profile
 from backend.services.settings.settings_store import get_setting, set_setting
-from backend.schemas import HelpContentCreate, VoiceSampleCreate
+from backend.schemas import HelpContentCreate
 from backend.services.learning.self_test_prompt import (
     DEFAULT_RULES,
     RULE_KEY,
@@ -449,51 +448,6 @@ def write_global_prompt(body: GlobalPromptUpdate, db: DBSession = Depends(get_db
     return {"ok": True}
 
 
-MAX_SAMPLE_BYTES = 3 * 1024 * 1024
-
-
-@router.get("/voice-samples", dependencies=[Depends(require_admin)])
-def list_voice_samples(db: DBSession = Depends(get_db)) -> list[dict]:
-    rows = db.query(VoiceSample).order_by(VoiceSample.created_at.desc()).all()
-    return [
-        {
-            "id": s.id,
-            "name": s.name,
-            "accent": s.accent,
-            "mime": s.mime,
-            "size_bytes": len(s.data),
-            "created_at": s.created_at.isoformat(),
-        }
-        for s in rows
-    ]
-
-
-@router.post("/voice-samples", status_code=201, dependencies=[Depends(require_admin)])
-def add_voice_sample(body: VoiceSampleCreate, db: DBSession = Depends(get_db)) -> dict:
-    try:
-        data = base64.b64decode(body.data_base64, validate=True)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="The file could not be read")
-    if not data:
-        raise HTTPException(status_code=400, detail="The file is empty")
-    if len(data) > MAX_SAMPLE_BYTES:
-        raise HTTPException(status_code=413, detail="The file is too large. Use a file under 3 MB")
-    sample = VoiceSample(name=body.name.strip(), accent=body.accent, mime=body.mime, data=data)
-    db.add(sample)
-    db.commit()
-    return {"id": sample.id}
-
-
-@router.delete("/voice-samples/{sample_id}", dependencies=[Depends(require_admin)])
-def delete_voice_sample(sample_id: str, db: DBSession = Depends(get_db)) -> dict:
-    sample = db.get(VoiceSample, sample_id)
-    if sample is None:
-        raise HTTPException(status_code=404, detail="Not found")
-    db.delete(sample)
-    db.commit()
-    return {"ok": True}
-
-
 # ----- Curriculum: the topics, the written versions, and the slots still empty -----
 
 class VariantSave(BaseModel):
@@ -671,6 +625,9 @@ def list_help_content(db: DBSession = Depends(get_db)) -> list[dict]:
     ]
 
 
+MAX_HELP_CONTENT_BYTES = 3 * 1024 * 1024
+
+
 @router.post("/help-content", status_code=201, dependencies=[Depends(require_admin)])
 def add_help_content(body: HelpContentCreate, db: DBSession = Depends(get_db)) -> dict:
     data = None
@@ -681,7 +638,7 @@ def add_help_content(body: HelpContentCreate, db: DBSession = Depends(get_db)) -
             raise HTTPException(status_code=400, detail="The file could not be read")
         if not data:
             raise HTTPException(status_code=400, detail="The file is empty")
-        if len(data) > MAX_SAMPLE_BYTES:
+        if len(data) > MAX_HELP_CONTENT_BYTES:
             raise HTTPException(status_code=413, detail="The file is too large. Use a file under 3 MB")
     item = HelpContent(
         title=body.title.strip(),

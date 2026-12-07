@@ -224,14 +224,6 @@ class AppSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
-class LearnerPreference(Base):
-    # Choices the learner makes for themself, such as the English accent they practise.
-    __tablename__ = "learner_preferences"
-
-    student_id: Mapped[str] = mapped_column(ForeignKey("students.id"), primary_key=True)
-    accent: Mapped[str] = mapped_column(String(10), default="en-US")
-
-
 class Consent(Base):
     __tablename__ = "consents"
 
@@ -327,18 +319,6 @@ class Usage(Base):
     cost_usd: Mapped[float] = mapped_column(Float)
     # The model that answered, so the cost can be read against its price.
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-
-class VoiceSample(Base):
-    # A recorded sentence the administrator uploads for one accent. Learners hear it on the accent card.
-    __tablename__ = "voice_samples"
-
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    name: Mapped[str] = mapped_column(String(80))
-    accent: Mapped[str] = mapped_column(String(10), index=True)
-    mime: Mapped[str] = mapped_column(String(30))
-    data: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

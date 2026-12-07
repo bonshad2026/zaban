@@ -50,6 +50,9 @@ This file is for any coding agent (Claude, Codex, or others). It states the proj
 | Website header, profile menu and the shell (`/app`) | `docs/accounts/account-menu.md` |
 | Curriculum | `docs/learning/curriculum.md`, `src/backend/curriculum_data.py` |
 | Conversation partner (modes, learner profile, level policy, output contract, teacher notebook, build plan) | `docs/partner/conversation-partner.md` v0.7 (design v0.7, built in phases 0 to 7; status per phase in section 15, open checks in section 15.11), sample prompts in `docs/partner/prompt-example.html`. The lesson/talk clock starts with `POST /v1/sessions/{id}/start` when the learner presses «شروع کنیم», not at session creation. Test plan for a tester: `docs/testing/po-test-plan.md` |
+| Browser voice, speed, local storage and fallback | `docs/learning/browser-voices.md`, `src/frontend/static/js/learning/accents.js` and `student.js` |
+| Removing old accent and recorded-voice tables | `docs/operations/legacy-voice-cleanup.md` (manual cleanup after backup; never automatic at startup) |
+| Pending database cleanup after code removal | `docs/operations/pending-database-cleanup.md` (track completion per environment) |
 | Database columns added after first release | `ADDED_COLUMNS` in `src/backend/database/connection.py` |
 | Service settings (SMS, payment, AI, prices, contact) | `src/backend/services/settings/settings_store.py`, admin panel `static/pages/admin/admin.html` and `static/js/admin/admin.js`, endpoints in `src/backend/routes/admin/admin_ops.py` |
 | Sign-up, monthly plan, plan reservation, token top-up and usage reports | `docs/billing/registration-plan-and-topup.md` (readable copy: `docs/billing/registration-plan-and-topup.html`), `src/backend/services/billing/payments.py`, `src/backend/services/accounts/tenants.py`, `src/backend/routes/billing/billing.py` |

@@ -6,11 +6,11 @@ from sqlalchemy.orm import Session as DBSession
 from backend.base import cookie_path
 from backend.config import settings
 from backend.database.connection import get_db
-from backend.database.models import Consent, Guardian, Student, VoiceSample, WebSession, utcnow
-from backend.schemas import AccentChoice, OtpLogin, OtpRequest, PasswordReset, SignUpCreate, UserLogin
+from backend.database.models import Consent, Guardian, Student, WebSession, utcnow
+from backend.schemas import OtpLogin, OtpRequest, PasswordReset, SignUpCreate, UserLogin
 from backend.security import WEB_COOKIE, read_web_session, session_is_current
 from backend.services.accounts.web_sessions import start_web_session
-from backend.services.learning.learner import get_accent, set_accent, set_learner_profile
+from backend.services.learning.learner import set_learner_profile
 from backend.services.accounts.otp import check_code, development_code, normalize_phone, request_code
 from backend.services.accounts.passwords import hash_password, verify_password
 from backend.services.accounts.referrals import new_code, referral_summary
@@ -286,44 +286,6 @@ def _student_from_cookie(db: DBSession, token: str | None) -> Student:
     if student is None:
         raise HTTPException(status_code=404, detail="Start your own learning first")
     return student
-
-
-@router.get("/student/voice-samples")
-def list_voice_samples(zaban_student: str | None = Cookie(default=None), db: DBSession = Depends(get_db)) -> list[dict]:
-    _student_from_cookie(db, zaban_student)
-    rows = db.query(VoiceSample).order_by(VoiceSample.created_at.desc()).all()
-    return [{"id": s.id, "name": s.name, "accent": s.accent} for s in rows]
-
-
-@router.get("/student/voice-samples/{sample_id}/audio")
-def voice_sample_audio(
-    sample_id: str,
-    zaban_student: str | None = Cookie(default=None),
-    db: DBSession = Depends(get_db),
-) -> Response:
-    _student_from_cookie(db, zaban_student)
-    sample = db.get(VoiceSample, sample_id)
-    if sample is None:
-        raise HTTPException(status_code=404, detail="Not found")
-    return Response(content=sample.data, media_type=sample.mime, headers={"Cache-Control": "private, max-age=3600"})
-
-
-@router.get("/student/accent")
-def read_accent(zaban_student: str | None = Cookie(default=None), db: DBSession = Depends(get_db)) -> dict:
-    student = _student_from_cookie(db, zaban_student)
-    return {"accent": get_accent(db, student.id)}
-
-
-@router.post("/student/accent")
-def choose_accent(
-    body: AccentChoice,
-    zaban_student: str | None = Cookie(default=None),
-    db: DBSession = Depends(get_db),
-) -> dict:
-    student = _student_from_cookie(db, zaban_student)
-    set_accent(db, student.id, body.accent)
-    db.commit()
-    return {"accent": body.accent}
 
 
 @router.get("/student/plan-status")
