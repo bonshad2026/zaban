@@ -315,6 +315,7 @@ def _progress_out(db: DBSession, student: Student) -> dict:
                 "number": index + 1,
                 "title": topic.title,
                 "goal": topic.goal,
+                "image_data": topic.image_data,
                 "stage": "برنامه‌ی آموزشی",
                 "visits": len(runs),
                 "average": _mean(scored),

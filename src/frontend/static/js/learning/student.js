@@ -145,6 +145,14 @@
     Z.show($("lessonBox"), kind === "running");
   }
 
+  function selectLessonSection(section) {
+    [["startBtn", "start"], ["lessonReportBtn", "report"], ["lessonProgressBtn", "progress"]].forEach(([id, name]) => {
+      const selected = section === name;
+      $(id).classList.toggle("ghost", !selected);
+      $(id).setAttribute("aria-pressed", String(selected));
+    });
+  }
+
   // Free conversation (section 4.1): the same chat, without a rhythm. The length is the one chosen in the list;
   // "no time limit" (0) sends no length, so the talk ends when the learner ends it.
   // The start button stays off until both a length and a topic are chosen. A learner without an active plan never gets it on.
@@ -253,17 +261,10 @@
     const topic = $("freeTopic").value.trim();
     const body = { topic };
     if (minutes) body.duration_minutes = minutes;
-    $("freeStartBtn").disabled = true;
-    try {
-      const session = await Z.request("POST", `/v1/students/${me.id}/free-conversation`, body);
-      lastKind = "free";
-      showSetup("running");
-      Lesson.start(session);
-    } catch (err) {
-      showStartError($("freeStartError"), err);
-    } finally {
-      updateFreeStart();
-    }
+    lastKind = "free";
+    showSetup("running");
+    Lesson.prepare(() => Z.request("POST", `/v1/students/${me.id}/free-conversation`, body), true, minutes,
+      (err) => { showSetup("free"); showStartError($("freeStartError"), err); });
   }
 
   // A start that needs the age and gender says so, and links to the personal details where they are entered.
@@ -279,23 +280,22 @@
     box.appendChild(link);
   }
 
-  async function startLesson() {
+  async function startLesson(topicId = null) {
     Z.showError($("startError"), "");
-    $("startBtn").disabled = true;
     const minutes = Number($("duration").value);
-    try {
-      // "No time limit" starts a free talk: a lesson has a rhythm and a set length, a free talk has neither.
-      const session = minutes
-        ? await Z.request("POST", `/v1/students/${me.id}/sessions`, { duration_minutes: minutes })
-        : await Z.request("POST", `/v1/students/${me.id}/free-conversation`);
-      lastKind = minutes ? "lesson" : "free";
-      showSetup("running");
-      Lesson.start(session);
-    } catch (err) {
-      showStartError($("startError"), err);
-    } finally {
-      $("startBtn").disabled = false;
+    if (topicId && !minutes) {
+      showStartError($("startError"), new Error(Z.pick("برای شروع درس، مدت جلسه را انتخاب کنید.", "Choose a lesson duration to start this lesson.")));
+      return;
     }
+    selectLessonSection("start");
+    $("lessonReports").hidden = true;
+    $("lessonProgress").hidden = true;
+    const createSession = () => minutes
+      ? Z.request("POST", `/v1/students/${me.id}/sessions`, { duration_minutes: minutes, ...(topicId ? { topic_id: topicId } : {}) })
+      : Z.request("POST", `/v1/students/${me.id}/free-conversation`);
+    lastKind = minutes ? "lesson" : "free";
+    showSetup("running");
+    Lesson.prepare(createSession, !minutes, minutes, (err) => { showSetup("lesson"); showStartError($("startError"), err); });
   }
 
   // The reports of one kind open inside the card that starts that kind. "بستن" hides them again.
@@ -309,9 +309,10 @@
   }
 
   async function showReportList(kind, box) {
+    if (kind === "lesson") { $("lessonProgress").hidden = true; selectLessonSection("report"); }
     box.hidden = false;
     box.replaceChildren(Z.el("p", "muted", Z.tr("در حال بارگذاری گزارش…")));
-    const back = () => { box.hidden = true; box.replaceChildren(); };
+    const back = () => { box.hidden = true; box.replaceChildren(); if (kind === "lesson") selectLessonSection("start"); };
     try {
       const data = await Z.request("GET", `/v1/students/${me.id}/reports/items?kind=${kind}`);
       ReportView.list(box, {
@@ -326,6 +327,53 @@
     } catch (err) {
       box.replaceChildren(Z.el("p", "error", err.message));
       return [];
+    }
+  }
+
+  async function showLessonProgress() {
+    selectLessonSection("progress");
+    const box = $("lessonProgress");
+    const content = $("lessonProgressContent");
+    $("lessonReports").hidden = true;
+    box.hidden = false;
+    content.replaceChildren(Z.el("p", "muted", Z.tr("در حال بارگذاری گزارش…")));
+    try {
+      const progress = await Z.request("GET", "/v1/web/student/progress");
+      const grid = Z.el("div", "row row-cols-2 row-cols-lg-4 g-3 mt-2");
+      const builtInImages = ["INTRO", "GREET", "FEELINGS", "FAVORITES", "DAILY_ROUTINE", "TIME_DATE", "FOOD_DRINK", "SHOPPING", "RESTAURANT", "HOBBIES_SPORTS", "CITY_DIRECTIONS", "WEATHER_SEASONS", "PAST_EVENTS", "DESCRIBE_PEOPLE_PLACES", "COMPARE", "INVITATIONS_PLANS", "FUTURE_PLANS", "MEDIA_CARTOONS", "BOOKS", "FRIENDS", "TECH_INTERNET", "NATURE_ANIMALS", "CULTURE_HOLIDAYS", "OPINION_DEBATE", "PROBLEM_SOLVING", "HEALTH_DOCTOR", "EMERGENCY_HELP", "TRAVEL_AIRPORT", "PHONE_MESSAGING", "NEWS_EVENTS", "WORK_JOB", "MEETINGS_PRESENTATION", "CAREER_FUTURE", "HOUSING_RENT", "SOCIAL_SMALL_TALK"];
+      (progress.lessons || []).forEach((lesson) => {
+        const column = Z.el("div", "col");
+        const card = Z.el("article", `lesson-progress-card ${lesson.status}`);
+        const picture = Z.el("div", "lesson-progress-picture");
+        const imageSource = lesson.image_data || (builtInImages.includes(lesson.item_id) ? Z.url(`/static/img/lesson-${lesson.item_id}.webp`) : null);
+        if (imageSource) {
+          const image = document.createElement("img");
+          image.src = imageSource;
+          image.alt = "";
+          picture.appendChild(image);
+        } else {
+          picture.appendChild(Z.el("span", "lesson-progress-placeholder", "📚"));
+        }
+        if (lesson.done) picture.appendChild(Z.el("span", "lesson-progress-ribbon", Z.pick(`${lesson.visits.toLocaleString("fa-IR")} بار`, `${lesson.visits} ${lesson.visits === 1 ? "time" : "times"}`)));
+        const body = Z.el("div", "lesson-progress-body p-2 d-flex flex-column gap-2");
+        const titleText = `${Z.pick(lesson.number.toLocaleString("fa-IR"), String(lesson.number))} - ${lesson.title}`;
+        const title = Z.el("h3", "lesson-progress-title h6 mb-0", titleText);
+        title.title = titleText;
+        const action = Z.el("button", "lesson-progress-action btn btn-outline-secondary mt-auto", lesson.done ? Z.pick("تکرار جلسه", "Repeat lesson") : Z.pick("شروع جلسه", "Start lesson"));
+        action.type = "button";
+        action.disabled = lesson.status === "upcoming";
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          try { await startLesson(lesson.item_id); } finally { action.disabled = false; }
+        });
+        body.append(title, action);
+        card.append(picture, body);
+        column.appendChild(card);
+        grid.appendChild(column);
+      });
+      content.replaceChildren(grid);
+    } catch (err) {
+      content.replaceChildren(Z.el("p", "error", err.message));
     }
   }
 
@@ -400,10 +448,14 @@
     }
     // A free talk that ends or is cancelled returns to the free talk card, not to the lesson card.
     Lesson.init({ onEnded: (wasFree) => { showSetup(wasFree ? "free" : "lesson"); } });
-    $("startBtn").addEventListener("click", startLesson);
+    $("startBtn").addEventListener("click", () => startLesson());
     $("freeStartBtn").addEventListener("click", startFree);
     $("freeTopicNew").addEventListener("click", loadTopicSuggestion);
     $("lessonReportBtn").addEventListener("click", () => showReportList("lesson", $("lessonReports")));
+    $("lessonProgressBtn").addEventListener("click", showLessonProgress);
+    $("lessonProgressClose").setAttribute("aria-label", Z.pick("بستن", "Close"));
+    $("lessonProgressClose").addEventListener("click", () => { $("lessonProgress").hidden = true; selectLessonSection("start"); });
+    selectLessonSection("start");
     $("freeReportBtn").addEventListener("click", () => showReportList("talk", $("freeReports")));
     $("freeTopicVoice").addEventListener("click", speakTopic);
     $("freeTopicVoice").hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);

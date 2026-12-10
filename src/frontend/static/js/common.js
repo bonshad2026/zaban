@@ -416,8 +416,9 @@ const Z = (() => {
     // The header button shows the language in use, and the list marks it.
     const langButton = document.getElementById("langToggle");
     if (langButton) langButton.textContent = lang === "en" ? "EN" : "فا";
-    document.querySelectorAll(".lang-menu-list [data-lang]").forEach((node) => {
+    document.querySelectorAll(".lang-menu-list [data-lang], .account-language [data-lang]").forEach((node) => {
       node.classList.toggle("active", node.dataset.lang === lang);
+      node.setAttribute("aria-pressed", String(node.dataset.lang === lang));
     });
     document.querySelectorAll(".account-lang-btn").forEach((node) => {
       node.classList.toggle("active", node.dataset.lang === lang);
@@ -480,10 +481,12 @@ const Z = (() => {
     try { lang = localStorage.getItem("zaban-lang") || "fa"; } catch (_) { /* storage blocked */ }
     applyLang(lang);
     // The header language menu: the list chooses Persian or English. Choosing one saves it and shows the page in that language.
-    document.querySelectorAll(".lang-menu-list [data-lang]").forEach((item) => {
-      item.addEventListener("click", () => setLanguage(item.dataset.lang));
+    document.addEventListener("click", (event) => {
+      const item = event.target.closest(".lang-menu-list [data-lang], .account-language [data-lang]");
+      if (!item) return;
+      setLanguage(item.dataset.lang);
+      closeAccountMenu();
     });
-    // A language change made in the shell reaches the page inside the frame through storage; reload it in the new language.
     window.addEventListener("storage", (event) => {
       if (event.key === "zaban-lang") location.reload();
     });
@@ -884,20 +887,19 @@ const Z = (() => {
 
     const list = el("div", "account-menu-list");
     list.setAttribute("role", "menu");
-    // The language switch is the first thing in the profile menu, before the name and the account items.
-    const langRow = el("div", "account-lang");
-    [["fa", "فارسی"], ["en", "English"]].forEach(([code, label]) => {
-      const button = el("button", "account-lang-btn", label);
-      button.type = "button";
-      button.dataset.lang = code;
-      button.classList.toggle("active", code === currentLang());
-      button.addEventListener("click", () => {
-        setLanguage(code);
-        close();
-      });
-      langRow.appendChild(button);
+    const language = el("div", "account-language px-2 py-2");
+    language.appendChild(labelled("div", "small text-secondary mb-2", null, "زبان", "Language"));
+    const choices = el("div", "d-flex gap-2");
+    [["fa", "فارسی"], ["en", "English"]].forEach(([code, text]) => {
+      const choice = el("button", "btn btn-sm btn-outline-secondary", text);
+      choice.type = "button";
+      choice.dataset.lang = code;
+      choice.classList.toggle("active", currentLang() === code);
+      choice.setAttribute("aria-pressed", String(currentLang() === code));
+      choices.appendChild(choice);
     });
-    list.appendChild(langRow);
+    language.appendChild(choices);
+    list.appendChild(language);
     list.appendChild(el("div", "account-sep"));
     // On a phone the name is not beside the photo, so it leads the menu instead.
     const who = el("div", "account-menu-name d-md-none px-2 pb-2 small text-secondary");

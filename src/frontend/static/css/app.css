@@ -59,7 +59,7 @@ body {
   font-family: "Vazirmatn", system-ui, sans-serif;
   line-height: 1.9;
   font-size: 14.5px;
-  /* Header on top, page content in the middle, footer at the bottom of the screen */
+  /* Header on top, page content fills the remaining screen. */
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -372,9 +372,9 @@ ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .detail-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .danger-zone { border-color: var(--bad-soft); }
 
-/* Shared header and footer, the same on every page */
+/* Shared header, the same on every page */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--border); }
-.site-header-inner, .site-footer-inner { max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.site-header-inner { max-width: 1200px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
 /* Theme and language sit at the start of the line (right in Persian, left in English), then the logo. */
 .site-header-inner { justify-content: flex-start; }
 .site-tools { display: flex; gap: 6px; align-items: center; }
@@ -558,11 +558,6 @@ dialog.account-dialog h2 { margin-bottom: 4px; }
 .site-menu-list { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 20; min-width: 220px; display: grid; gap: 4px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
 .site-menu-list a { padding: 10px 14px; border-radius: 10px; text-decoration: none; color: var(--text); }
 .site-menu-list a:hover { background: var(--accent-soft); color: var(--accent-dark); }
-.site-footer { border-top: 1px solid var(--border); background: var(--card); font-size: 12.5px; color: var(--muted); }
-.site-footer-inner { padding: 14px 24px 16px; justify-content: flex-start; text-align: start; }
-.site-footer .site-nav { gap: 24px; font-size: 12.5px; margin-inline: 0; }
-.site-footer .site-nav a { padding: 0; }
-.site-footer .site-nav a:hover { background: none; }
 
 /* The header links and switches sit in a drawer on desktop, so the drawer is transparent there. */
 .site-drawer { display: contents; }
@@ -800,7 +795,6 @@ select option:hover, select option:focus, select option:checked { background: va
   .side-sheet .side-divider { width: auto; height: 1px; align-self: stretch; margin: 6px 10px; }
   .side-item { justify-content: center; text-align: center; min-width: 0; padding: 8px 2px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .site-main { padding-bottom: 84px; }
-  .site-footer { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -1028,16 +1022,15 @@ html[dir="ltr"] .topic-voice .voice-recording-status, .mic-col .voice-recording-
 html.shell, html.shell body { height: 100%; overflow: hidden; }
 .shell-frame { display: block; width: 100%; height: calc(100vh - var(--header-h)); border: 0; background: var(--bg); }
 /* A page inside the frame does not show its own header and side menu. */
-html.framed .site-header, html.framed .app-side, html.framed .app-side-col, html.framed .site-drawer, html.framed .site-footer { display: none; }
+html.framed .site-header, html.framed .app-side, html.framed .app-side-col, html.framed .site-drawer { display: none; }
 @media (max-width: 760px) { .shell-frame { height: calc(100vh - 128px); } }
 @media (min-width: 761px) { html.framed #lessonBox.lesson { height: calc(100vh - 48px); } }
 
-/* ---- Side menu column: the column has the menu's colour and is as tall as the page column, so it meets the footer
-   without overlap. The menu itself sticks to the top while the page scrolls. ---- */
+/* The side menu column stretches alongside the page content. */
 .app-side-col { flex: 0 0 220px; align-self: stretch; background: var(--card); border-inline-start: 0.5px solid var(--border); min-width: 0; }
 /* The account block (profile photo, then name) sits at the start of the header line, on a computer. */
 @media (min-width: 761px) { .site-actions { order: -1; } }
-/* A small gap above the footer at the end of the page, on a computer. The member shell has its own frame, so it has none. */
+/* The member shell does not need the page's bottom gap. */
 @media (min-width: 761px) {
   .app-layout { padding-bottom: var(--side-gap, 24px); }
   html.shell .app-layout { padding-bottom: 0; }
@@ -1087,8 +1080,6 @@ html.framed .page-wrap { max-width: none; }
   html.shell .app-layout { display: flex; flex-direction: column; }
   html.shell .shell-frame { height: auto; }
 }
-/* The shell's own footer sits at the very end of the screen, below the frame, like the header sits at the top. */
-html.shell .site-footer { flex: none; }
 
 /* On a phone the frame ends where the bottom bar starts, and the page inside uses the whole frame:
    the lesson card fills it and only the chat scrolls, so no blank strip stays at the end of the page. */
@@ -1205,6 +1196,13 @@ html[dir="ltr"] .account-menu-list button.account-item { text-align: left; }
 /* The profile menu opens from the side of its button and into the page: a button on the left opens to the right. */
 .account-menu-list[data-side="left"] { left: 0; right: auto; }
 .account-menu-list[data-side="right"] { right: 0; left: auto; }
+.site-header:has(#siteActions[data-state="member"]) #siteTools .lang-menu { display: none; }
+html[dir="rtl"] .account-language { direction: rtl; text-align: right; }
+html[dir="ltr"] .account-language { direction: ltr; text-align: left; }
+.account-language .btn { color: var(--text); border-color: var(--border); background: var(--card); }
+.account-language .btn:hover, .account-language .btn:focus-visible { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+.account-language .btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (max-width: 767.98px) { #menuRow { display: none !important; } }
 @media (max-width: 760px) {
   .account-menu-list { position: absolute; top: calc(100% + 8px); min-width: 240px; background: var(--card); color: var(--text); }
 }
@@ -1269,7 +1267,7 @@ dialog[open] { overscroll-behavior: contain; }
 /* The item count menu stays as wide as its box */
 .report-bar .dropdown-menu { min-width: 100%; }
 /* The window that waits before a talk begins: it sits in the middle of the screen, over the chat. */
-dialog.ready-dialog { width: min(420px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+dialog.ready-dialog { width: min(620px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); color: var(--text); box-shadow: var(--shadow); }
 dialog.ready-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 dialog.ready-dialog h2 { margin-bottom: 8px; }
 dialog.ready-dialog .options { flex-direction: column; gap: 10px; }
@@ -1277,4 +1275,19 @@ dialog.ready-dialog .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; 
 /* On phones the level bars under the microphone are not drawn at all, so the microphone sits in the middle of its box, in portrait too */
 @media (max-width: 560px), (pointer: coarse) {
   .topic-meter[hidden] { display: none !important; }
+}
+
+.lesson-progress-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.lesson-progress-card.current { border-color: var(--accent); }
+.lesson-progress-picture { position: relative; width: 100%; aspect-ratio: 16 / 9; flex: none; border-radius: 11px 11px 0 0; overflow: hidden; display: grid; place-items: center; background: var(--bg); }
+.lesson-progress-picture img { width: 100%; height: 100%; object-fit: cover; }
+.lesson-progress-card.upcoming .lesson-progress-picture { filter: grayscale(1); opacity: .65; }
+.lesson-progress-placeholder { font-size: 3rem; }
+.lesson-progress-ribbon { position: absolute; top: 13px; right: -33px; width: 120px; transform: rotate(35deg); background: #198754; color: white; text-align: center; font-size: 10px; padding: 3px 0; }
+.lesson-progress-body { height: 95px; flex: none; min-height: 0; }
+.lesson-progress-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lesson-progress-action { height: 32px; padding: 0 4px; white-space: nowrap; }
+@media (max-width: 767.98px) {
+  .lesson-setup-actions { gap: 4px !important; }
+  .lesson-setup-actions button { flex: 1 1 0; min-width: 0; padding-inline: 3px; font-size: 11px; white-space: nowrap; }
 }

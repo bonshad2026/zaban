@@ -1,5 +1,13 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Responsive lesson images (2026-12-10)
+
+- Lesson images now use a 16:9 frame that scales with card width; the fixed-height title/action area keeps cards equal at each screen width. Added regression assertions; the owner has not yet rerun tests or checked mobile and desktop rendering after the Docker rebuild. Uploaded images with other aspect ratios may be cropped.
+
+## Stash integration on voice branch (2026-12-10)
+
+- The owner applied the session-work stash on `feature/add-learner-accents` at `7a6e191`, producing conflicts. The working files combine browser voice selection and session progress, preserve server-side session start, and separate browser-voice and microphone notices. Git reports no unresolved conflicts; the stash remains available. The owner ran the full suite: 370 passed. Docker rebuild and interactive verification remain pending; some working changes and new files are not yet staged.
+
 ## Help content upload regression (2026-12-07)
 
 - The owner ran `tests/learning/test_missing_items.py` alone: 8 passed and 5 failed because help-content tests depended on another test creating the learner first. Their helper now signs in and creates the learner itself; rerun the file and full suite to verify.
@@ -279,6 +287,45 @@
 - Changes: `shell.html` now sets `allow="microphone"` on `#shellFrame`, and every response carries `Permissions-Policy: microphone=(self)`; `common.js` gained `Z.micPermission()` and `Z.micHelp(reason)` with bilingual guidance for insecure, denied, unsupported, no-device and busy states. The lesson, free-topic and self-test microphones ask permission first, show the guide on failure, and surface recognition errors. On touch screens the pre-check stream is skipped and recognition starts inside the tap, so it cannot fight the phone's recognizer or lose the user gesture.
 - Cache versions bumped: `common.js?v=30` on every page, `lesson.js?v=11`, `student.js?v=20`, `student-tools.js?v=14` on `student.html`.
 - `tests/platform/test_shell.py` asserts the iframe allows the microphone. JS syntax checks (`node --check`) passed. The owner still needs to rebuild the image, serve over HTTPS, and verify the prompt and mobile dictation in a real browser.
+## Owner decisions and regression tests (2026-12-10)
+
+- The owner ran the suite: 345 passed and the ready-dialog simulation failed. The test's browser mock omitted `Z.levelMeter`, which lesson initialization requires; the mock was corrected and Node errors are no longer hidden by subprocess capture. The corrected test has not yet been rerun by the owner.
+- The owner requires preserving approved behavior and design: do not apply personal visual or product preferences; ask when a decision needs confirmation. Add meaningful regression tests for requested changes, including responsive menu visibility and placement. The owner runs tests and Docker.
+- Session readiness now defers server session creation and the timer until confirmation. The selected session panel is indicated, future lesson buttons are disabled, the current label is removed, mobile actions fit one row, and clicks in the member frame close the shell's open menus. The owner chose two theme-colored language buttons at the top of the profile menu and hiding the public mobile navigation for all visitors. JavaScript and test-file syntax checks and `git diff --check` passed. Regression tests were added but not run; runtime, Docker and responsive checks remain pending.
+
+## Static asset references (2026-12-10)
+
+- The owner confirmed that static asset references must not be manually versioned or bumped when files change. Undo the recent cache-version changes; existing historical query parameters remain as they were. `src/backend/main.py` already sets `Cache-Control: no-cache` for static files, requiring browser revalidation. Do not update many HTML pages for cache versions in future changes. The owner runs Docker and tests; actual HTTP cache behavior after rebuilding remains unverified.
+
+## Header language and footer (2026-12-10)
+
+- Signed-in users choose Persian or English from the profile menu on desktop and mobile; guests retain the header control. The shared page renderer no longer inserts a footer. Existing session progress and image changes remain local on the feature branch; see the current curriculum and site map for their final behavior.
+- JavaScript and Python syntax and `git diff --check` passed. Docker rebuild, automated tests and visual checks remain unverified; the owner runs tests and Docker. Verify guest and signed-in language switching, frame synchronization, and footer removal on desktop and mobile after rebuilding.
+
+## Lesson card preview (2026-12-10)
+
+- The owner approved the standalone `docs/learning/session-card-preview.html` layout while retaining the site's existing font. The session cards now show a taller image, shorter button and ribbon, and the session number beside the title; the information icon was removed. Tests and Docker are run by the owner; the rebuild and visual checks on mobile and desktop remain unverified.
+
+## Lesson images (2026-12-10)
+
+- Replaced the built-in lesson images with the owner's 35 final Memole WebP images, mapped by topic ID in the session progress grid. Administrator-uploaded images take precedence; removing an upload restores the built-in image. Other topics retain the placeholder. The existing topic editor supports PNG, JPEG and WebP uploads.
+- Tests and Docker are run by the owner; the image rebuild, running application and responsive visual checks remain unverified.
+
+## Session progress layout (2026-12-09, superseded by lesson card preview above)
+
+- The lesson progress button opens the lesson grid directly in the same styled container as lesson reports. Cards retain equal dimensions across rows, use shorter action labels, and reveal full truncated titles through an accessible information control.
+- Regression checks were updated but not run; the owner runs tests and Docker. Rebuild the static image and check the panel, title control and card sizing on mobile and desktop in both languages.
+
+## Session progress cards and topic images (2026-12-09, superseded by lesson images above)
+
+- Lesson progress details now open a responsive card list inside the lesson panel, with topic number, image, completion count and current/upcoming state. Each card starts its selected topic with the chosen lesson duration; unlimited duration is for free talk and cannot start a topic. Dashboard rendering is unchanged.
+- Admin topic editing accepts or removes a PNG, JPEG or WebP image up to 1 MiB; images are stored in SQLite, and startup adds the nullable column to existing databases. Existing topics use a placeholder.
+- Added regression coverage; tests and Docker commands are reserved for the owner and have not been run. Rebuild the static image and manually verify both languages, responsive layout, images, topic selection, repeat counts and existing dashboards after startup.
+
+## Lesson progress in the session panel (2026-12-09, superseded by current layout above)
+
+- Added a closable lesson progress panel beside the lesson start and report buttons. It loads the same progress endpoint and reuses the dashboard card, including its details link; the dashboard itself is unchanged.
+- Regression coverage was added but has not been run. The owner runs tests and Docker commands; rebuilding the static image and checking the panel in both languages and on mobile remain open.
 
 ## Documentation and tests (2026-12-01)
 

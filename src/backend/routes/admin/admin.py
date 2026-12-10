@@ -495,6 +495,7 @@ def add_variant(body: VariantCreate, db: DBSession = Depends(get_db)) -> dict:
 class TopicSave(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     goal: str = Field(default="", max_length=3000)
+    image_data: str | None = Field(default=None, max_length=1400000)
 
 
 class PointCreate(BaseModel):
@@ -510,7 +511,7 @@ def list_curriculum_topics(db: DBSession = Depends(get_db)) -> list[dict]:
     for point in points:
         by_topic.setdefault(point.topic_id, []).append({"id": point.id, "text": point.text})
     return [
-        {"id": t.id, "title": t.title, "goal": t.goal, "points": by_topic.get(t.id, [])}
+        {"id": t.id, "title": t.title, "goal": t.goal, "image_data": t.image_data, "points": by_topic.get(t.id, [])}
         for t in topics
     ]
 
@@ -537,6 +538,10 @@ def save_curriculum_topic(topic_id: str, body: TopicSave, db: DBSession = Depend
         raise HTTPException(status_code=404, detail="Not found")
     topic.title = body.title.strip()
     topic.goal = body.goal.strip()
+    if "image_data" in body.model_fields_set:
+        if body.image_data and not body.image_data.startswith(("data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,")):
+            raise HTTPException(status_code=400, detail="Invalid topic image")
+        topic.image_data = body.image_data or None
     bump_catalog_version(db)
     db.commit()
     return {"ok": True, "version": catalog_version(db)}

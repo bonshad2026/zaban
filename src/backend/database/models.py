@@ -329,6 +329,7 @@ class CurriculumTopic(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     title: Mapped[str] = mapped_column(String(120))
     goal: Mapped[str] = mapped_column(Text)
+    image_data: Mapped[str | None] = mapped_column(Text, nullable=True)
     first_level: Mapped[str] = mapped_column(String(2))
     last_level: Mapped[str] = mapped_column(String(2))
     bands: Mapped[str] = mapped_column(String(10))

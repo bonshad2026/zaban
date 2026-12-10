@@ -737,10 +737,11 @@ const Lesson = (() => {
     return true;
   }
 
-  // Starts a fresh lesson. The server has already created the session.
-  // The session is created, and the screen shows it as ready. Nothing is said until the learner presses "شروع کنیم".
-  function start(session) {
-    S.sessionId = session.id;
+  function prepare(createSession, free, minutes, onError) {
+    S.sessionId = null;
+    S.createSession = createSession;
+    S.onStartError = onError;
+    S.free = free;
     S.askedTimeUp = false;
     S.timeUpRow = null;
     S.lastError = "";
@@ -748,7 +749,8 @@ const Lesson = (() => {
     S.turn += 1;
     S.abort = null;
     $("chat").innerHTML = "";
-    showReadyClock(session);
+    clearInterval(S.tickTimer);
+    $("timeLeft").textContent = minutes ? clockText(minutes * 60) : Z.pick("بدون محدودیت زمان", "No time limit");
     setPhase("ready");
   }
 
@@ -766,18 +768,29 @@ const Lesson = (() => {
   async function begin() {
     if (S.phase !== "ready" || S.starting) return;
     S.starting = true;
+    $("readyConfirm").disabled = true;
+    $("readyCancel").disabled = true;
     try {
-      // The server starts the clock now, not when the setup card made the session, so waiting here costs no time.
+      if (!S.sessionId) {
+        const session = await S.createSession();
+        S.sessionId = session.id;
+      }
       const started = await Z.request("POST", `/v1/sessions/${S.sessionId}/start`);
-      // The learner may have cancelled while the request was in flight.
       if (S.phase !== "ready" || !S.sessionId) return;
       showClock(started);
     } catch (err) {
       if (S.phase !== "ready") return;
-      note(err.message);
+      if (!S.sessionId && S.onStartError) {
+        setPhase("idle");
+        S.onStartError(err);
+      } else {
+        note(err.message);
+      }
       return;
     } finally {
       S.starting = false;
+      $("readyConfirm").disabled = false;
+      $("readyCancel").disabled = false;
     }
     if (S.phase !== "ready") return;
     ask(OPENING, false);
@@ -785,14 +798,12 @@ const Lesson = (() => {
 
   // The learner changes their mind before the talk begins. The session is cancelled and the setup card comes back.
   async function cancelReady() {
-    if (S.phase !== "ready" || !S.sessionId) return;
-    try {
-      await Z.request("POST", `/v1/sessions/${S.sessionId}/cancel`);
-    } catch (err) {
-      note(err.message);
-      return;
-    }
+    if (S.phase !== "ready" || S.starting) return;
     const wasFree = Boolean(S.free);
+    if (S.sessionId) {
+      try { await Z.request("POST", `/v1/sessions/${S.sessionId}/cancel`); }
+      catch (err) { note(err.message); return; }
+    }
     S.sessionId = null;
     clearInterval(S.tickTimer);
     setPhase("idle");
@@ -812,6 +823,8 @@ const Lesson = (() => {
   // Resumes a lesson that is still running, for example after a page reload.
   function resume(session) {
     S.sessionId = session.id;
+    S.createSession = null;
+    S.onStartError = null;
     S.timeUpRow = null;
     S.lastError = "";
     S.queued = "";
@@ -835,14 +848,14 @@ const Lesson = (() => {
   function init({ onEnded }) {
     S.onEnded = onEnded;
     if (!window.isSecureContext) {
-      $("voiceNotice").textContent = Z.pick(
+      $("lessonVoiceNotice").textContent = Z.pick(
         "میکروفون فقط روی نشانی امن (https) کار می‌کند. این صفحه با http باز شده است؛ برای صحبت کردن، سایت را با https باز کنید. تایپ همچنان کار می‌کند.",
         "The microphone only works on a secure page (https). This page was opened over http; open the site with https to speak. Typing still works.",
       );
-      Z.show($("voiceNotice"), true);
+      Z.show($("lessonVoiceNotice"), true);
     } else if (!SpeechRec) {
-      $("voiceNotice").textContent = Z.tr("این مرورگر میکروفون ندارد. از Chrome یا Edge استفاده کنید. تایپ همچنان کار می‌کند.");
-      Z.show($("voiceNotice"), true);
+      $("lessonVoiceNotice").textContent = Z.tr("این مرورگر میکروفون ندارد. از Chrome یا Edge استفاده کنید. تایپ همچنان کار می‌کند.");
+      Z.show($("lessonVoiceNotice"), true);
     }
     $("micBtn").addEventListener("click", toggleMic);
     $("readyConfirm").addEventListener("click", begin);
@@ -868,5 +881,5 @@ const Lesson = (() => {
     render();
   }
 
-  return { init, start, begin, cancelReady, resume, isActive: () => S.sessionId !== null };
+  return { init, prepare, begin, cancelReady, resume, isActive: () => S.sessionId !== null || S.phase === "ready" };
 })();

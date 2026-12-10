@@ -17,6 +17,7 @@ ADDED_COLUMNS = [
     ("sessions", "topic", "VARCHAR(200)"),
     ("usage", "model", "VARCHAR(120)"),
     ("curriculum_topics", "position", "INTEGER NOT NULL DEFAULT 0"),
+    ("curriculum_topics", "image_data", "TEXT"),
     ("students", "repeat_topic_id", "VARCHAR(40)"),
     ("guardians", "referral_code", "VARCHAR(8)"),
     ("guardians", "referred_by_id", "VARCHAR(32)"),
