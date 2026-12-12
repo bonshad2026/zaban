@@ -54,6 +54,7 @@ function element(tag = "div", className = "", text = "") {
   return {
     tag, className, textContent: text, children: [], hidden: false, disabled: false,
     replaceChildren() { this.children = []; },
+    setAttribute(name, value) { this[name] = value; },
     appendChild(child) { this.children.push(child); },
     append(...children) { this.children.push(...children); },
     addEventListener(event, callback) { this[event] = callback; },
@@ -61,16 +62,37 @@ function element(tag = "div", className = "", text = "") {
 }
 const elements = { deviceVoiceList: element(), voiceNotice: element() };
 const studentSource = fs.readFileSync("src/frontend/static/js/learning/student.js", "utf8");
-const begin = studentSource.indexOf("  function renderDeviceVoices() {");
+const begin = studentSource.indexOf("  let voiceWaitTimer = null;");
 const end = studentSource.indexOf("  // The plan and token warnings", begin);
 assert.ok(begin >= 0 && end > begin);
+let pendingTimer = null;
 const ui = vm.createContext({
   Accents: accents, window: { speechSynthesis: synthesis },
+  setTimeout: (callback, delay) => { assert.equal(delay, 12000); pendingTimer = callback; return 1; },
+  clearTimeout: () => { pendingTimer = null; },
   $: (id) => elements[id],
   Z: { el: element, pick: (fa) => fa, show: (node, visible) => { node.hidden = !visible; } },
 });
 vm.runInContext(studentSource.slice(begin, end), ui);
+voices = [];
+ui.startDeviceVoices();
+assert.equal(elements.deviceVoiceList["aria-busy"], "true");
+assert.match(elements.voiceNotice.textContent, /در حال جست/);
 ui.renderDeviceVoices();
+assert.match(elements.voiceNotice.textContent, /در حال جست/);
+voices = [local, online, british];
+ui.renderDeviceVoices();
+assert.equal(elements.deviceVoiceList["aria-busy"], "false");
+assert.equal(elements.voiceNotice.hidden, true);
+assert.equal(pendingTimer, null);
+voices = [];
+ui.startDeviceVoices();
+pendingTimer();
+assert.equal(elements.deviceVoiceList["aria-busy"], "false");
+assert.match(elements.voiceNotice.textContent, /تا این لحظه/);
+voices = [local, online, british];
+ui.renderDeviceVoices();
+assert.equal(elements.voiceNotice.hidden, true);
 assert.equal(elements.deviceVoiceList.children.length, 4);
 assert.equal(elements.deviceVoiceList.children[0].disabled, true);
 const britishRow = elements.deviceVoiceList.children[3];

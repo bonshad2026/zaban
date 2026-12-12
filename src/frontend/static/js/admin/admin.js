@@ -1399,6 +1399,8 @@
     $("curDialogTitle").textContent = `${topic.title} (${topic.id})`;
     $("curTitle").value = topic.title;
     $("curGoal").value = topic.goal;
+    $("curImage").value = "";
+    $("curImageRemove").checked = false;
     Z.showError($("curFormError"), "");
     renderPoints(topic);
     $("curDialog").showModal();
@@ -1408,10 +1410,20 @@
     event.preventDefault();
     Z.showError($("curFormError"), "");
     try {
-      await Z.request("PUT", `${API}/curriculum/topics/${curOpenId}`, {
+      const image = $("curImage").files[0];
+      if (image && (image.size > 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(image.type))) throw new Error("تصویر باید PNG، JPEG یا WebP و حداکثر ۱ مگابایت باشد.");
+      const payload = {
         title: $("curTitle").value.trim(),
         goal: $("curGoal").value.trim(),
+      };
+      if (image) payload.image_data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("خواندن تصویر ممکن نیست."));
+        reader.readAsDataURL(image);
       });
+      else if ($("curImageRemove").checked) payload.image_data = null;
+      await Z.request("PUT", `${API}/curriculum/topics/${curOpenId}`, payload);
       await loadCurriculum();
       openTopic(curOpenId);
     } catch (err) {

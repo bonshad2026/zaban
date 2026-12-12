@@ -512,6 +512,9 @@
           <input id="curTitle" maxlength="120" required>
           <label for="curGoal">هدف گفتگو</label>
           <textarea id="curGoal" rows="7" maxlength="3000"></textarea>
+          <label for="curImage">تصویر جلسه (PNG، JPEG یا WebP، حداکثر ۱ مگابایت)</label>
+          <input id="curImage" type="file" accept="image/png,image/jpeg,image/webp">
+          <label><input id="curImageRemove" type="checkbox"> حذف تصویر فعلی</label>
           <p class="error" id="curFormError" hidden></p>
           <p><button type="submit">ذخیره‌ی موضوع</button></p>
         </form>

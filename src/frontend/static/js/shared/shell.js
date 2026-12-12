@@ -58,6 +58,11 @@
       frame.contentWindow.document.addEventListener("click", () => {
         Z.closeSideMore();
         Z.closeAccountMenu();
+        closeLangMenu();
+        const nav = document.getElementById("siteDrawer");
+        const toggle = document.getElementById("menuToggle");
+        if (nav) nav.classList.remove("is-open");
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
       });
     } catch (_) { /* the page is not readable; the sheet stays until the next tap outside it */ }
     const params = new URLSearchParams(here.search);

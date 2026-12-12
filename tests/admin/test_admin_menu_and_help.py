@@ -179,7 +179,7 @@ def test_curriculum_topic_points_can_be_added_and_removed(client):
     _admin(client)
     topics = client.get("/v1/admin/api/curriculum/topics").json()
     topic = topics[0]
-    assert set(topic) == {"id", "title", "goal", "points"}
+    assert set(topic) == {"id", "title", "goal", "image_data", "points"}
     point_id = client.post(f"/v1/admin/api/curriculum/topics/{topic['id']}/points", json={"text": "Talk about breakfast"}).json()["id"]
     topic = next(t for t in client.get("/v1/admin/api/curriculum/topics").json() if t["id"] == topic["id"])
     assert any(p["id"] == point_id for p in topic["points"])
@@ -194,6 +194,19 @@ def test_curriculum_topic_goal_and_title_can_be_saved(client):
     saved = next(t for t in client.get("/v1/admin/api/curriculum/topics").json() if t["id"] == topic["id"])
     assert saved["title"] == "New title" and saved["goal"] == "A longer goal"
     client.put(f"/v1/admin/api/curriculum/topics/{topic['id']}", json={"title": topic["title"], "goal": topic["goal"]})
+
+
+def test_curriculum_topic_image_can_be_set_preserved_and_removed(client):
+    _admin(client)
+    topic = client.get("/v1/admin/api/curriculum/topics").json()[0]
+    url = f"/v1/admin/api/curriculum/topics/{topic['id']}"
+    body = {"title": topic["title"], "goal": topic["goal"]}
+    image = "data:image/png;base64,aW1hZ2U="
+    assert client.put(url, json={**body, "image_data": image}).status_code == 200
+    assert client.put(url, json=body).status_code == 200
+    assert next(item for item in client.get("/v1/admin/api/curriculum/topics").json() if item["id"] == topic["id"])["image_data"] == image
+    assert client.put(url, json={**body, "image_data": "data:image/svg+xml;base64,xxx"}).status_code == 400
+    assert client.put(url, json={**body, "image_data": topic["image_data"]}).status_code == 200
 
 
 # ----- Self-test prompt: template, rules and preview -----

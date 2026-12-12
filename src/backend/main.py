@@ -145,15 +145,7 @@ def _page(name: str, current: str = "") -> HTMLResponse:
         header = header.replace(f'href="{current}"', f'href="{current}" aria-current="page"')
     html = (STATIC_DIR / name).read_text(encoding="utf-8")
     html = html.replace("<!--contact-details-->", _contact_block())
-    # The copyright footer goes at the end of every page.
-    footer = (PARTIALS_DIR / "footer.html").read_text(encoding="utf-8")
-    # The page content sits in one block that grows to fill the screen, so the footer stays at the bottom even on short pages.
-    # The side menu sits beside the content. It is empty and hidden until someone signs in.
-    # The shell has no footer of its own: its frame shows the footer of each page.
-    if "<!--no-footer-->" in html:
-        html = html.replace("<!--no-footer-->", "").replace("</body>", "</div></div></body>")
-    else:
-        html = html.replace("</body>", f"</div></div>{footer}</body>")
+    html = html.replace("<!--no-footer-->", "").replace("</body>", "</div></div></body>")
     layout = '<div class="app-layout"><div class="app-side-col"><nav class="app-side" id="memberNav" aria-label="بخش من" hidden></nav></div><div class="site-main">'
     return HTMLResponse(prefix_html(html.replace("<!--site-header-->", f"{header}{layout}")))
 

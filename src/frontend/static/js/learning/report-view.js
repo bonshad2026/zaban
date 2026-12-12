@@ -779,5 +779,5 @@
     box.replaceChildren(reportList(data));
   }
 
-  window.ReportView = { render: renderReport, list: renderReportList, open: openReport };
+  window.ReportView = { render: renderReport, list: renderReportList, open: openReport, progressCard };
 })();

@@ -97,6 +97,8 @@ The dialog controls use the `acc` prefix (`accName`, `accEmail`, `accAge`, `accG
 
 ## Layout and menu (current)
 
+- Signed-in users choose Persian or English with two theme-colored buttons at the top of the profile menu on desktop and mobile; guests retain the language control in the header. The selection is saved in browser storage and propagates to the member frame. The public navigation menu is hidden on phones for guests and signed-in users. A click inside the member frame closes the shell menus. Pages have no footer.
+
 - **Shell (`/app`):** member pages open in a frame below the header and the side menu, so those stay in place while the page changes. `shell.html` and `js/shared/shell.js` build it; `common.js` decides which pages are member pages (`MEMBER_PATHS`). A member page opened on its own address moves to `/app?p=<page>`. Pages inside the frame hide their own header and side menu (`html.framed`). Sign-in, sign-out and payment navigate the whole window (`Z.go`).
 - **Phone menu:** the bar shows four items (جلسه, گفتگوی آزاد, آزمون‌ها, گزارش‌ها) and an icon button with three lines. The button opens a sheet with the other items, on the side of the button (in Persian the left side). The sheet closes on a tap outside it, on a tap inside the frame, or on Escape. The button is marked current only when the open page is in the sheet.
 - The test item is called «آزمون‌ها» everywhere.

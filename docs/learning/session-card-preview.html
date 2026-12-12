@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نمونه کارت جلسه</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 20px; background: #111117; color: #f5f0e7; font-family: "Segoe UI", Tahoma, sans-serif; }
+    main { max-width: 500px; margin: auto; }
+    h1 { font-size: 17px; margin: 0 0 20px; }
+    .cards { display: flex; gap: 16px; flex-wrap: wrap; }
+    .card { width: 160px; height: 220px; overflow: hidden; border: 1px solid #303039; border-radius: 12px; background: #15151b; }
+    .picture { position: relative; height: 125px; overflow: hidden; background: #202027; }
+    .picture img { width: 100%; height: 100%; object-fit: cover; }
+    .ribbon { position: absolute; top: 13px; right: -33px; width: 120px; padding: 3px 0; transform: rotate(35deg); background: #198754; color: #fff; text-align: center; font-size: 10px; }
+    .body { height: 95px; padding: 10px 9px 9px; display: flex; flex-direction: column; gap: 8px; }
+    .title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: bold; }
+    .action { width: 100%; height: 32px; margin-top: auto; border: 0; border-radius: 9px; background: #cfa96e; color: #17130e; font: inherit; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>نمونه ظاهر کارت جلسات</h1>
+    <div class="cards">
+      <article class="card">
+        <div class="picture">
+          <img src="../../src/frontend/static/img/lesson-INTRO.webp" alt="">
+          <span class="ribbon">۱ بار</span>
+        </div>
+        <div class="body">
+          <h2 class="title" title="۱ - معرفی خود">۱ - معرفی خود</h2>
+          <button class="action" type="button">تکرار جلسه</button>
+        </div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>
