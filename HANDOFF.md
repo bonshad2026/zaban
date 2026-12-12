@@ -1,5 +1,13 @@
 # Handoff: Zaban staging deployment and the plan/token rework
 
+## Default lesson section (2026-12-10)
+
+- Entering the lesson setup now opens and selects lesson progress by default, while free talk and active session resumption keep their existing paths. Added browser simulation coverage; owner-run tests, Docker rebuild and interactive verification remain pending.
+
+## Browser voice loading (2026-12-10)
+
+- The accent tab shows a loading indicator while waiting up to 12 seconds for English browser voices, then an honest no-voices-yet message; later browser voice events still update the list. Added simulated delayed, empty and late-result coverage. Owner-run tests, Docker rebuild and real browser verification remain pending.
+
 ## Responsive lesson images (2026-12-10)
 
 - Lesson images now use a 16:9 frame that scales with card width; the fixed-height title/action area keeps cards equal at each screen width. Added regression assertions; the owner has not yet rerun tests or checked mobile and desktop rendering after the Docker rebuild. Uploaded images with other aspect ratios may be cropped.

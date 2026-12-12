@@ -87,6 +87,38 @@ window.lesson.cancelReady().then(async () => {
     subprocess.run([node, "-e", simulation, str(STATIC / "js/learning/lesson.js")], check=True)
 
 
+def test_entering_lesson_opens_progress_only_for_lesson_setup():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is required for the browser simulation")
+    simulation = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+const source = fs.readFileSync(process.argv[1], 'utf8');
+const start = source.indexOf('  function selectTab(name) {');
+const end = source.indexOf('  // ----- Accent -----', start);
+assert.ok(start >= 0 && end > start);
+const elements = Object.fromEntries(['tab-lesson', 'tab-accent', 'tab-report', 'setupBox'].map(id => [id, {hidden: true}]));
+let progressCalls = 0;
+const context = vm.createContext({
+  $: id => elements[id], document: {querySelectorAll: () => []},
+  Z: {show: (element, visible) => {element.hidden = !visible;}},
+  showLessonProgress: () => {progressCalls++;}, startDeviceVoices() {}, loadReport() {},
+});
+vm.runInContext(source.slice(start, end), context);
+elements.setupBox.hidden = false;
+context.selectTab('lesson');
+assert.equal(progressCalls, 1);
+context.selectTab('report');
+assert.equal(progressCalls, 1);
+elements.setupBox.hidden = true;
+context.selectTab('lesson');
+assert.equal(progressCalls, 1);
+"""
+    subprocess.run([node, "-e", simulation, str(STATIC / "js/learning/student.js")], check=True)
+
+
 def test_browser_voice_and_lesson_voice_notices_are_distinct():
     page = (STATIC / "pages/learning/student.html").read_text(encoding="utf-8")
     student = (STATIC / "js/learning/student.js").read_text(encoding="utf-8")

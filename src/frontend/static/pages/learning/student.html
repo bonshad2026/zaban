@@ -48,9 +48,9 @@
             <option value="90" data-fa="۹۰ دقیقه" data-en="90 minutes">۹۰ دقیقه</option>
             <option value="0" data-fa="بدون زمان‌بندی" data-en="No time limit">بدون زمان‌بندی</option>
           </select>
-          <p class="lesson-setup-actions d-flex gap-2"><button id="startBtn" type="button" data-fa="شروع جلسه" data-en="Start lesson">شروع جلسه</button>
+          <p class="lesson-setup-actions d-flex gap-2"><button id="startBtn" class="ghost" type="button" data-fa="شروع جلسه" data-en="Start lesson">شروع جلسه</button>
             <button id="lessonReportBtn" class="ghost" type="button" data-fa="گزارش جلسه" data-en="Lesson reports">گزارش جلسه</button>
-            <button id="lessonProgressBtn" class="ghost" type="button" data-fa="پیشرفت" data-en="Progress">پیشرفت</button></p>
+            <button id="lessonProgressBtn" type="button" data-fa="پیشرفت" data-en="Progress">پیشرفت</button></p>
           <p class="error" id="startError" hidden></p>
           <div id="lessonReports" class="mt-4" hidden></div>
           <div id="lessonProgress" class="mt-4 report-list" hidden>
@@ -156,7 +156,7 @@
             <input id="voiceRate" class="form-range" type="range" aria-describedby="voiceRateValue">
             <output id="voiceRateValue" for="voiceRate" dir="ltr"></output>
           </div>
-          <p class="notice" id="voiceNotice" hidden></p>
+          <p class="notice" id="voiceNotice" role="status" aria-live="polite" hidden></p>
           <div id="deviceVoiceList"></div>
         </div>
       </section>

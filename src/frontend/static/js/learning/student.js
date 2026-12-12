@@ -11,24 +11,53 @@
     Z.show($("tab-lesson"), name === "lesson");
     Z.show($("tab-accent"), name === "accent");
     Z.show($("tab-report"), name === "report");
-    if (name === "accent") renderDeviceVoices();
+    if (name === "lesson" && !$('setupBox').hidden) showLessonProgress();
+    if (name === "accent") startDeviceVoices();
     if (name === "report") loadReport();
   }
 
   // ----- Accent -----
+
+  let voiceWaitTimer = null;
+  let voiceWaitFinished = false;
+
+  function startDeviceVoices() {
+    if (voiceWaitTimer !== null) clearTimeout(voiceWaitTimer);
+    voiceWaitFinished = !window.speechSynthesis;
+    if (!voiceWaitFinished && !Accents.voicesFor().length) {
+      voiceWaitTimer = setTimeout(() => {
+        voiceWaitTimer = null;
+        voiceWaitFinished = true;
+        renderDeviceVoices();
+      }, 12000);
+    } else {
+      voiceWaitTimer = null;
+    }
+    renderDeviceVoices();
+  }
 
   function renderDeviceVoices() {
     const list = $("deviceVoiceList");
     const notice = $("voiceNotice");
     list.replaceChildren();
     const voices = Accents.voicesFor();
+    if (voices.length && voiceWaitTimer !== null) {
+      clearTimeout(voiceWaitTimer);
+      voiceWaitTimer = null;
+      voiceWaitFinished = true;
+    }
+    const loading = !voices.length && !voiceWaitFinished && voiceWaitTimer !== null;
+    list.setAttribute("aria-busy", String(loading));
     const selected = Accents.selectedVoice();
     const active = Accents.voiceFor(Accents.language);
     const missing = Accents.hasSelection() && (!selected || !active || active.voiceURI !== selected.voiceURI || active.name !== selected.name);
-    Z.show(notice, !!missing || !voices.length);
-    notice.textContent = !voices.length
-      ? Z.pick("صدای انگلیسی در مرورگر پیدا نشد. صدای پیش‌فرض مرورگر استفاده می‌شود، اگر در دسترس باشد.", "No English voice was found. The browser default will be used if available.")
+    Z.show(notice, loading || !!missing || !voices.length);
+    notice.textContent = loading
+      ? Z.pick("در حال جست‌وجوی صداهای انگلیسی این دستگاه...", "Looking for English voices on this device...")
+      : !voices.length
+      ? Z.pick("تا این لحظه صدای انگلیسی پیدا نشد. در صورت شناسایی صدا، فهرست به‌روزرسانی می‌شود.", "No English voices found yet. The list will update if voices become available.")
       : Z.pick("صدای انتخاب‌شده در دسترس نیست؛ صدای محلی جایگزین، در صورت وجود، استفاده می‌شود.", "The selected voice is unavailable; a local fallback will be used if available.");
+    if (loading) notice.appendChild(Z.el("span", "spinner-border spinner-border-sm ms-2"));
     const reset = Z.el("button", "btn btn-outline-secondary mb-2", Accents.hasSelection() ? Z.pick("صدای خودکار", "Automatic voice") : Z.pick("صدای خودکار (انتخاب‌شده)", "Automatic voice (selected)"));
     reset.type = "button";
     reset.disabled = !Accents.hasSelection();
@@ -455,7 +484,7 @@
     $("lessonProgressBtn").addEventListener("click", showLessonProgress);
     $("lessonProgressClose").setAttribute("aria-label", Z.pick("بستن", "Close"));
     $("lessonProgressClose").addEventListener("click", () => { $("lessonProgress").hidden = true; selectLessonSection("start"); });
-    selectLessonSection("start");
+    selectLessonSection("progress");
     $("freeReportBtn").addEventListener("click", () => showReportList("talk", $("freeReports")));
     $("freeTopicVoice").addEventListener("click", speakTopic);
     $("freeTopicVoice").hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);
